@@ -10,7 +10,8 @@ Mise en page attendue (celle de la grille Equilibre Plus 80) :
 Utilisation :
     pip install openpyxl
     python extraire_tarif.py tarif.xlsx
-    python extraire_tarif.py tarif.xlsx sortie.json --feuille "Feuil1" --nom-ligne2 plus_value_ob
+    python extraire_tarif.py tarif.xlsx sortie.json --feuille "Feuil1" \
+        --nom-ligne2 plus_value_ob
 """
 
 import argparse
@@ -34,7 +35,9 @@ def arrondi(x):
 
 
 def nombre(valeur):
-    """Renvoie le nombre contenu dans la cellule, arrondi a l'unite, sinon None."""
+    """Renvoie le nombre contenu dans la cellule, arrondi a l'unite,
+    sinon None.
+    """
     if isinstance(valeur, bool) or valeur is None:
         return None
     if isinstance(valeur, (int, float)):
@@ -58,9 +61,8 @@ def texte(valeur):
 
 def cle_plus_value(libelle):
     """'+value traverse' -> 'traverse' ; '+ value seuil alu' -> 'seuil_alu'."""
-    sans_accent = (
-        unicodedata.normalize("NFKD", libelle).encode("ascii", "ignore").decode()
-    )
+    decompose = unicodedata.normalize("NFKD", libelle)
+    sans_accent = decompose.encode("ascii", "ignore").decode()
     mots = re.sub(r"[^a-z0-9]+", " ", sans_accent.lower()).split()
     mots = [m for m in mots if m not in ("value", "plus")]
     return "_".join(mots) or "plus_value"
@@ -73,14 +75,16 @@ def trouver_entete(lignes):
         largeurs = {j: nombre(c) for j, c in enumerate(ligne) if nombre(c) is not None}
         if a_un_L and len(largeurs) >= 2:
             return i, largeurs
-    sys.exit("Erreur : ligne d'en-tete introuvable (cellule 'L' suivie des largeurs).")
+    sys.exit(
+        "Erreur : ligne d'en-tete introuvable " "(cellule 'L' suivie des largeurs)."
+    )
 
 
 def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
     # data_only=True : on lit le resultat des formules, pas les formules.
     classeur = load_workbook(chemin, data_only=True)
     ws = classeur[feuille] if feuille else classeur.active
-    lignes = [list(l) for l in ws.iter_rows(values_only=True)]
+    lignes = [list(row) for row in ws.iter_rows(values_only=True)]
 
     i_entete, largeurs = trouver_entete(lignes)  # {index colonne: largeur}
     autres_colonnes = [j for j in range(len(lignes[i_entete])) if j not in largeurs]
@@ -93,8 +97,8 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
         ligne = lignes[i]
         no = i + 1  # numero de ligne Excel, pour les messages
         valeurs = {
-            l: nombre(ligne[j])
-            for j, l in largeurs.items()
+            larg: nombre(ligne[j])
+            for j, larg in largeurs.items()
             if j < len(ligne) and nombre(ligne[j]) is not None
         }
         hauteur = next(
@@ -130,33 +134,37 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
             en_attente = {"no": no, "hauteur": hauteur, "valeurs": valeurs}
             continue
 
-        h = en_attente["hauteur"] if en_attente["hauteur"] is not None else hauteur
+        h = en_attente["hauteur"]
+        if h is None:
+            h = hauteur
         if h is None:
             sys.exit(
-                f"Erreur : hauteur introuvable pour les lignes {en_attente['no']}-{no}."
+                "Erreur : hauteur introuvable pour les lignes "
+                f"{en_attente['no']}-{no}."
             )
         if set(en_attente["valeurs"]) != set(valeurs):
             alertes.append(
-                f"H {h} : les deux lignes n'ont pas les memes colonnes remplies "
+                f"H {h} : les deux lignes n'ont pas les memes "
+                "colonnes remplies "
                 f"(lignes {en_attente['no']}-{no})."
             )
-        for l in sorted(en_attente["valeurs"]):
-            case = {"l": l, "h": h, "prix": en_attente["valeurs"][l]}
-            if l in valeurs:
-                case[nom_ligne2] = valeurs[l]
+        for larg in sorted(en_attente["valeurs"]):
+            case = {"l": larg, "h": h, "prix": en_attente["valeurs"][larg]}
+            if larg in valeurs:
+                case[nom_ligne2] = valeurs[larg]
             cases.append(case)
         en_attente = None
 
     if en_attente is not None:
         alertes.append(
-            f"Ligne {en_attente['no']} : ligne de prix sans seconde ligne, ignoree."
+            f"Ligne {en_attente['no']} : ligne de prix sans " "seconde ligne, ignoree."
         )
 
     # Plus-values : une entree par largeur
     liste_pv = []
-    for l in sorted(largeurs.values()):
-        entree = {"l": l}
-        entree.update({cle: v[l] for cle, v in plus_values.items() if l in v})
+    for larg in sorted(largeurs.values()):
+        entree = {"l": larg}
+        entree.update({cle: v[larg] for cle, v in plus_values.items() if larg in v})
         if len(entree) > 1:
             liste_pv.append(entree)
 
@@ -170,7 +178,9 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
 
 
 def controler(cases):
-    """Controles de coherence : un prix doit augmenter avec la largeur et la hauteur."""
+    """Controles de coherence : un prix doit augmenter avec la largeur
+    et la hauteur.
+    """
     alertes = []
     prix = {(c["l"], c["h"]): c["prix"] for c in cases}
     if len(prix) != len(cases):
@@ -185,7 +195,8 @@ def controler(cases):
                 if pb < pa:
                     autre = "H" if axe == 0 else "L"
                     alertes.append(
-                        f"{autre} {fixe} : le prix baisse quand la {nom} "
+                        f"{autre} {fixe} : le prix baisse "
+                        f"quand la {nom} "
                         f"passe de {a} a {b} ({pa} -> {pb})."
                     )
     return alertes
@@ -207,9 +218,8 @@ def main():
 
     resultat, alertes = extraire(a.excel, a.feuille, a.nom_ligne2)
     sortie = Path(a.sortie) if a.sortie else Path(a.excel).with_suffix(".json")
-    sortie.write_text(
-        json.dumps(resultat, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    contenu = json.dumps(resultat, ensure_ascii=False, indent=2)
+    sortie.write_text(contenu, encoding="utf-8")
 
     cases = resultat["cases"]
     print(

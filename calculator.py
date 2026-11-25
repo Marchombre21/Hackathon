@@ -1,4 +1,5 @@
-"""Calcul du prix d'un produit pour un client, a partir de alternatives/OF1.json.
+"""Calcul du prix d'un produit pour un client,
+a partir de alternatives/OF1.json.
 
 Mode interactif (pose les questions) :
     python3 calcul.py
@@ -17,7 +18,10 @@ BASE = Path(__file__).parent / "alternatives" / "OF1.json"
 
 
 def euros(x):
-    """Arrondi commercial a l'euro (0,5 vers le haut, contrairement a round())."""
+    """Arrondi commercial a l'euro.
+
+    0,5 est arrondi vers le haut, contrairement a round().
+    """
     return int(Decimal(str(x)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
@@ -92,7 +96,8 @@ def display_for_client(base, r):
         valeur = r["variables"].get(variable["id"])
         if valeur is None:
             continue
-        print(f"  {variable['libelle']:<20} {option_label(base, variable['id'], valeur)}")
+        libelle = option_label(base, variable["id"], valeur)
+        print(f"  {variable['libelle']:<20} {libelle}")
 
     if r["messages"]:
         print()

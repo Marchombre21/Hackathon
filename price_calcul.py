@@ -3,7 +3,8 @@
 
 Utilisation en ligne de commande :
     python calcul_prix.py base.json L=950 H=1200
-    python calcul_prix.py base.json L=950 H=1200 ouverture=OB1 traverse=TRAVERSE
+    python calcul_prix.py base.json L=950 H=1200 \
+        ouverture=OB1 traverse=TRAVERSE
 
 Utilisation depuis un autre script :
     from calcul_prix import load_base, compute_price
@@ -67,7 +68,8 @@ def read_table(table, variables):
 
     if cellule is None:
         raise OutOfGrid(
-            f"Pas de valeur dans la table « {table['id']} » pour ces dimensions."
+            f"Pas de valeur dans la table « {table['id']} » "
+            "pour ces dimensions."
         )
     return cellule
 
@@ -84,7 +86,9 @@ COMPARISONS = {
 
 
 def resolve_value(expr, ctx):
-    """Resout {"var": ...}, {"ref": ...}, {"const": ...}, {"table": ...} ou une valeur brute."""
+    """Resout {"var": ...}, {"ref": ...}, {"const": ...}, {"table": ...}
+    ou une valeur brute.
+    """
     if not isinstance(expr, dict):
         return expr
     if "var" in expr:
@@ -101,7 +105,9 @@ def resolve_value(expr, ctx):
 def evaluate_condition(condition, ctx):
     """Evalue un bloc "si". Une valeur absente rend la comparaison fausse."""
     if len(condition) != 1:
-        raise ValueError(f"Une condition doit avoir un seul operateur : {condition}")
+        raise ValueError(
+            f"Une condition doit avoir un seul operateur : {condition}"
+        )
     (op, args), = condition.items()
 
     if op == "et":
@@ -120,7 +126,8 @@ def evaluate_condition(condition, ctx):
     if op == "contient":
         if a is None:
             return False
-        # Liste : appartenance. Choix unique : egalite stricte (pas de sous-chaine).
+        # Liste : appartenance.
+        # Choix unique : egalite stricte (pas de sous-chaine).
         return b in a if isinstance(a, list) else a == b
     if op in COMPARISONS:
         if a is None or b is None:
@@ -147,7 +154,8 @@ def prepare_variables(base, saisie):
             if d["type"] == "nombre" or d.get("obligatoire"):
                 erreurs.append(f"{d['libelle']} est obligatoire.")
         elif d["type"] == "nombre":
-            if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
+            est_nombre = isinstance(valeur, (int, float))
+            if isinstance(valeur, bool) or not est_nombre:
                 erreurs.append(f"{d['libelle']} doit être un nombre.")
                 valeur = None
         elif d["type"] == "choix":
@@ -229,14 +237,18 @@ def compute_price(base, saisie):
         if not modifie:
             break
     else:
-        raise RuntimeError("Les contraintes se contredisent (boucle de « imposer »).")
+        raise RuntimeError(
+            "Les contraintes se contredisent (boucle de « imposer »)."
+        )
 
     if erreurs:
         # Une contrainte n'est pas respectee : prix a 0, aucun detail.
         lignes = []
         total = 0
     else:
-        somme = sum(l["valeur"] for l in lignes if l["compte_dans_total"])
+        somme = sum(
+            ligne["valeur"] for ligne in lignes if ligne["compte_dans_total"]
+        )
         total = round(somme, base.get("total", {}).get("arrondi", 2))
 
     return {
@@ -273,12 +285,14 @@ def parse_arguments(base, arguments):
 def print_result(resultat):
     produit = resultat["produit"]
     print(f"{produit['libelle']} ({produit['id']})")
-    print("Choix :", ", ".join(f"{k}={v}" for k, v in resultat["variables"].items()))
+    choix = ", ".join(f"{k}={v}" for k, v in resultat["variables"].items())
+    print("Choix :", choix)
     for ligne in resultat["lignes"]:
         if ligne["valeur"] is None:
             continue
         marque = "" if ligne["compte_dans_total"] else "  (hors total)"
-        print(f"  {ligne['id']:<9} {ligne['libelle']:<28} {ligne['valeur']:>10.2f}{marque}")
+        print(f"  {ligne['id']:<9} {ligne['libelle']:<28} "
+              f"{ligne['valeur']:>10.2f}{marque}")
     for message in resultat["messages"]:
         print("INFO   :", message)
     for erreur in resultat["erreurs"]:
