@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon catalogue</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--mut:#667085;--line:#d9dee7;--acc:#0f7b6c;--accbg:#e2f3f0;--ok:#1a7f4b;--okbg:#e6f5ec;--err:#b42318;--errbg:#fdecea;--warn:#9a6700;--warnbg:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--card:#181c26;--ink:#e6e9f0;--mut:#9aa4b5;--line:#2b3242;--acc:#4fd1bd;--accbg:#13302c;--ok:#58d08f;--okbg:#14291f;--err:#ff8b80;--errbg:#34171a;--warn:#f0c15a;--warnbg:#33290f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
+main{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;gap:16px;padding:16px 20px;max-width:1350px;margin:0 auto}
+@media(max-width:1000px){main{grid-template-columns:1fr;padding:12px 16px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.noeud{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:6px;font:inherit;color:var(--ink);cursor:pointer}
+.noeud:hover{background:var(--bg)}.noeud.sel{background:var(--accbg);color:var(--acc);font-weight:600}
+.noeud.cat{font-weight:600;margin-top:6px}.noeud.prod{padding-left:26px}.noeud.sous{padding-left:26px}
+.noeud .pt{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-left:6px}
+input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+.field{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);margin-bottom:12px}
+.field input{font-size:15px}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:6px 12px;display:inline-block}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+.img{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.vignette{width:140px;height:100px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;overflow:hidden;background:var(--bg)}
+.vignette img{width:100%;height:100%;object-fit:contain}
+.doc{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.doc input{flex:1;min-width:140px}.doc .mut{font-size:12px}
+.mut{color:var(--mut);font-size:13px}
+.lock{background:var(--bg);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--mut)}
+.msg{padding:8px 10px;border-radius:6px;margin-bottom:6px;font-size:14px}
+.msg.err{background:var(--errbg);color:var(--err)}.msg.warn{background:var(--warnbg);color:var(--warn)}.msg.ok{background:var(--okbg);color:var(--ok)}
+.carte{border:1px solid var(--line);border-radius:10px;overflow:hidden;width:200px}
+.carte .vignette{width:100%;height:120px;border:0;border-radius:0}.carte div.t{padding:10px;font-weight:600}
+ul{margin:0;padding-left:18px}li{margin-bottom:4px;font-size:14px}
+.fich{display:flex;justify-content:space-between;gap:6px;font-size:13px;margin-bottom:4px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Mon catalogue <span class="mut">— interface fournisseur</span></h1>
+  <div class="mut">Vous modifiez les textes, images et documents. Les prix et règles sont gérés par l'équipe technique.</div></div>
+  <label class="mut">Ouvrir un catalogue (.json) <input type="file" id="fichier" accept=".json"></label>
+</header>
+<main>
+  <nav class="card" id="arbre" aria-label="Catalogue"></nav>
+  <section id="centre"></section>
+  <aside>
+    <div class="card"><h2>Modifications</h2><div id="diff"></div></div>
+    <div class="card"><h2>Contrôles</h2><div id="controles"></div>
+      <button class="primary" id="exporter" style="width:100%;margin-top:8px">Télécharger le brouillon</button>
+      <div class="mut" style="margin-top:8px">Le brouillon est relu par l'équipe avant d'être publié.</div>
+      <div id="fichiersAjoutes" style="margin-top:10px"></div>
+    </div>
+  </aside>
+</main>
+
+<script id="logique">
+var CHEMIN_OK=/^(?!\/|.*\.\.)[^:]+$/;
+
+function nomSur(nom){ return String(nom).replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^\.+/,''); }
+
+/* parcourt le catalogue : appelle f(noeud, type, parent) pour chaque catégorie/produit */
+function parcourir(cat,f){
+  function rec(cats,parent){
+    (cats||[]).forEach(function(c){
+      f(c,'categorie',parent);
+      (c.produits||[]).forEach(function(p){ f(p,'produit',c); });
+      rec(c.sous_categories,c);
+    });
+  }
+  rec(cat.categories,null);
+}
+function trouver(cat,type,id){
+  var res=null;
+  if(type==='fournisseur') return cat.fournisseur;
+  parcourir(cat,function(n,t){ if(t===type&&n.id===id) res=n; });
+  return res;
+}
+
+function verifierCatalogue(cat){
+  var e=[];
+  function chemin(n,champ,nom){ if(n[champ]!==undefined&&n[champ]!==''&&!CHEMIN_OK.test(n[champ])) e.push(nom+' : chemin « '+n[champ]+' » invalide.'); }
+  if(!cat.fournisseur||!String(cat.fournisseur.nom||'').trim()) e.push('Le nom du fournisseur est obligatoire.');
+  else chemin(cat.fournisseur,'logo_path','Logo');
+  parcourir(cat,function(n,t){
+    var nom=(t==='produit'?'Produit ':'Catégorie ')+n.id;
+    if(!String(n.libelle||'').trim()) e.push(nom+' : le nom ne peut pas être vide.');
+    chemin(n,'image_path',nom+' (image)');
+    if(n.ordre!==undefined&&(typeof n.ordre!=='number'||Math.floor(n.ordre)!==n.ordre)) e.push(nom+' : l\'ordre doit être un entier.');
+    (n.documents||[]).forEach(function(d,i){
+      if(!String(d.libelle||'').trim()) e.push(nom+' : le document '+(i+1)+' n\'a pas de nom.');
+      if(!d.path||!CHEMIN_OK.test(d.path)) e.push(nom+' : le document '+(i+1)+' n\'a pas de fichier valide.');
+    });
+  });
+  return e;
+}
+
+/* valeurs modifiables, à plat, pour comparer deux versions */
+function aplatir(cat){
+  var m={};
+  m['fournisseur|Nom du fournisseur']=cat.fournisseur.nom;
+  m['fournisseur|Logo']=cat.fournisseur.logo_path||'';
+  parcourir(cat,function(n,t){
+    var k=t+':'+n.id+'|';
+    m[k+'Nom']=n.libelle; m[k+'Image']=n.image_path||''; m[k+'Ordre']=n.ordre===undefined?'':String(n.ordre);
+    if(t==='produit') m[k+'Documents']=(n.documents||[]).map(function(d){return d.libelle+' ('+d.path+')';}).join(', ');
+  });
+  return m;
+}
+function differences(orig,cur){
+  var a=aplatir(orig), b=aplatir(cur), out=[], noms={};
+  parcourir(orig,function(n,t){ noms[t+':'+n.id]=(t==='produit'?'Produit « ':'Catégorie « ')+n.libelle+' »'; });
+  noms['fournisseur']='Fournisseur';
+  Object.keys(b).forEach(function(k){
+    if(a[k]!==b[k]){
+      var p=k.split('|'), av=a[k]===undefined?'':a[k];
+      out.push({qui:noms[p[0]]||p[0], champ:p[1], avant:av, apres:b[k]});
+    }
+  });
+  return out;
+}
+</script>
+
+<script>
+var CATALOGUE_DEFAUT = {
+  "schema_version":"1.0",
+  "fournisseur":{"id":"prefal","nom":"Prefal"},
+  "categories":[
+    {"id":"FENETRES","libelle":"Fenêtres","ordre":1,"produits":[
+      {"id":"OF1","libelle":"Fenêtre 1 vantail","fichier":"produits/of1.json","ordre":1},
+      {"id":"OF2","libelle":"Fenêtre 2 vantaux","fichier":"produits/of2.json","ordre":2}
+    ]}
+  ]
+};
+var cat, orig, fichiers={}, sel={type:'fournisseur',id:null};
+
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function $(id){ return document.getElementById(id); }
+function copie(o){ return JSON.parse(JSON.stringify(o)); }
+
+function charger(c){
+  cat=copie(c); orig=copie(c); fichiers={};
+  sel={type:'fournisseur',id:null}; tout();
+}
+
+/* ---------- arbre ---------- */
+function rendreArbre(){
+  var diffs=differences(orig,cat), touche={};
+  diffs.forEach(function(d){ touche[d.qui]=true; });
+  var html='<h2>Catalogue</h2>';
+  function btn(type,id,libelle,cls,nomDiff){
+    var s=(sel.type===type&&sel.id===id)?' sel':'';
+    return '<button class="noeud '+cls+s+'" data-type="'+type+'" data-id="'+esc(id||'')+'">'+esc(libelle)+(touche[nomDiff]?'<span class="pt" title="modifié"></span>':'')+'</button>';
+  }
+  html+=btn('fournisseur',null,cat.fournisseur.nom||'(sans nom)','', 'Fournisseur');
+  function rec(cats,niv){
+    cats.forEach(function(c){
+      html+=btn('categorie',c.id,c.libelle,'cat'+(niv?' sous':''),'Catégorie « '+orig_libelle('categorie',c.id)+' »');
+      (c.produits||[]).forEach(function(p){ html+=btn('produit',p.id,p.libelle,'prod','Produit « '+orig_libelle('produit',p.id)+' »'); });
+      if(c.sous_categories) rec(c.sous_categories,niv+1);
+    });
+  }
+  rec(cat.categories,0);
+  $('arbre').innerHTML=html;
+}
+function orig_libelle(type,id){ var n=trouver(orig,type,id); return n?n.libelle:id; }
+
+/* ---------- formulaire central ---------- */
+function champImage(n,champ,titre){
+  var chemin=n[champ]||'', f=fichiers[chemin];
+  return '<div class="field">'+titre+'<div class="img"><div class="vignette">'+
+    (f&&f.type.indexOf('image')===0?'<img src="'+f.url+'" alt="">':(chemin?esc(chemin)+'<br>(aperçu indisponible)':'aucune image'))+
+    '</div><div><label class="btn">Choisir une image<input type="file" accept="image/*" data-image="'+champ+'" hidden></label> '+
+    (chemin?'<button data-retirer="'+champ+'">Retirer</button>':'')+
+    (chemin?'<div class="mut" style="margin-top:6px">'+esc(chemin)+'</div>':'')+'</div></div></div>';
+}
+function rendreCentre(){
+  var n=trouver(cat,sel.type,sel.id), h='<div class="card">';
+  if(!n){ sel={type:'fournisseur',id:null}; n=cat.fournisseur; }
+  if(sel.type==='fournisseur'){
+    h+='<h2>Fournisseur</h2>'+
+      '<label class="field">Nom affiché<input type="text" data-champ="nom" value="'+esc(n.nom||'')+'"></label>'+
+      champImage(n,'logo_path','Logo');
+  } else {
+    h+='<h2>'+(sel.type==='produit'?'Produit':'Catégorie')+'</h2>'+
+      '<label class="field">Nom affiché au client<input type="text" data-champ="libelle" value="'+esc(n.libelle||'')+'"></label>'+
+      champImage(n,'image_path','Image')+
+      '<label class="field" style="max-width:160px">Ordre d\'affichage<input type="number" step="1" data-champ="ordre" value="'+(n.ordre===undefined?'':n.ordre)+'"></label>';
+    if(sel.type==='produit'){
+      h+='<div class="field">Documents (fiche technique, notice, certificat…)<div id="docs"></div>'+
+        '<label class="btn" style="align-self:flex-start">+ Ajouter un document<input type="file" id="ajoutDoc" hidden></label></div>'+
+        '<div class="msg warn">Le schéma actuel du catalogue ne prévoit pas encore de champ « documents » : à ajouter avant publication.</div>'+
+        '<div class="lock">🔒 Géré par l\'équipe technique : identifiant <b>'+esc(n.id)+'</b>, fichier <b>'+esc(n.fichier)+'</b>, prix et règles.</div>';
+    } else h+='<div class="lock">🔒 Identifiant <b>'+esc(n.id)+'</b> géré par l\'équipe technique.</div>';
+  }
+  h+='</div>';
+  if(sel.type==='produit'||sel.type==='categorie'){
+    h+='<div class="card"><h2>Aperçu dans le configurateur</h2><div class="carte"><div class="vignette">'+
+      ((fichiers[n.image_path]&&fichiers[n.image_path].type.indexOf('image')===0)?'<img src="'+fichiers[n.image_path].url+'" alt="">':'image')+
+      '</div><div class="t" id="apercuTitre">'+esc(n.libelle||'')+'</div></div></div>';
+  }
+  $('centre').innerHTML=h;
+  if(sel.type==='produit') rendreDocs(n);
+}
+function rendreDocs(n){
+  var h='';
+  (n.documents||[]).forEach(function(d,i){
+    h+='<div class="doc" data-i="'+i+'"><input type="text" data-doc="libelle" value="'+esc(d.libelle)+'" aria-label="Nom du document"><span class="mut">'+esc(d.path)+'</span><button data-suppr="'+i+'">✕</button></div>';
+  });
+  $('docs').innerHTML=h||'<span class="mut">Aucun document.</span>';
+}
+
+/* ---------- panneaux de droite ---------- */
+function rendreDroite(){
+  var d=differences(orig,cat), h='';
+  d.forEach(function(x){
+    h+='<li><b>'+esc(x.qui)+'</b> — '+esc(x.champ)+' : <span class="mut">'+esc(x.avant||'(vide)')+'</span> → '+esc(x.apres||'(vide)')+'</li>';
+  });
+  $('diff').innerHTML=h?'<ul>'+h+'</ul>':'<span class="mut">Aucune modification.</span>';
+  var e=verifierCatalogue(cat);
+  $('controles').innerHTML=e.length?e.map(function(m){return '<div class="msg err">'+esc(m)+'</div>';}).join(''):'<div class="msg ok">Tout est valide.</div>';
+  $('exporter').disabled=e.length>0||d.length===0;
+  var f=Object.keys(fichiers);
+  $('fichiersAjoutes').innerHTML=f.length?'<h2>Fichiers à déposer</h2>'+f.map(function(p){
+    return '<div class="fich"><span>'+esc(p)+'</span><a href="'+fichiers[p].url+'" download="'+esc(p.split('/').pop())+'">télécharger</a></div>';
+  }).join(''):'';
+}
+function tout(){ rendreArbre(); rendreCentre(); rendreDroite(); }
+
+/* ---------- événements ---------- */
+$('arbre').addEventListener('click',function(e){
+  var b=e.target.closest('.noeud'); if(!b) return;
+  sel={type:b.dataset.type,id:b.dataset.id||null}; tout();
+});
+function lireFichier(file,dossier,cb){
+  var chemin=dossier+'/'+nomSur(file.name), r=new FileReader();
+  r.onload=function(){ fichiers[chemin]={url:r.result,type:file.type||'',taille:file.size}; cb(chemin); };
+  r.readAsDataURL(file);
+}
+$('centre').addEventListener('input',function(e){
+  var n=trouver(cat,sel.type,sel.id);
+  if(e.target.dataset.champ){
+    var c=e.target.dataset.champ, v=e.target.value;
+    if(c==='ordre'){ if(v==='') delete n.ordre; else n.ordre=Number(v); } else n[c]=v;
+    var t=$('apercuTitre'); if(t&&c==='libelle') t.textContent=v;
+    rendreArbre(); rendreDroite();
+  } else if(e.target.dataset.doc){
+    n.documents[Number(e.target.closest('.doc').dataset.i)].libelle=e.target.value; rendreDroite();
+  }
+});
+$('centre').addEventListener('change',function(e){
+  var n=trouver(cat,sel.type,sel.id), t=e.target;
+  if(t.dataset.image&&t.files[0]){
+    lireFichier(t.files[0],'images',function(p){ n[t.dataset.image]=p; tout(); });
+  } else if(t.id==='ajoutDoc'&&t.files[0]){
+    var nom=t.files[0].name.replace(/\.[^.]+$/,'');
+    lireFichier(t.files[0],'documents',function(p){ n.documents=(n.documents||[]).concat([{libelle:nom,path:p}]); tout(); });
+  }
+});
+$('centre').addEventListener('click',function(e){
+  var n=trouver(cat,sel.type,sel.id), b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.retirer){ delete n[b.dataset.retirer]; tout(); }
+  if(b.dataset.suppr!==undefined){ n.documents.splice(Number(b.dataset.suppr),1); if(!n.documents.length) delete n.documents; tout(); }
+});
+$('exporter').onclick=function(){
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(cat,null,2)+'\n'],{type:'application/json'}));
+  a.download='catalogue.json'; a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+};
+$('fichier').onchange=function(){
+  var f=this.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var c=JSON.parse(r.result);
+      if(!c.fournisseur||!Array.isArray(c.categories)) throw new Error('clés « fournisseur » et « categories » absentes.');
+      charger(c);
+    }catch(err){ $('controles').innerHTML='<div class="msg err">Fichier refusé : '+esc(err.message)+'</div>'; }
+  };
+  r.readAsText(f);
+};
+charger(CATALOGUE_DEFAUT);
+</script>
+</body>
+</html>
