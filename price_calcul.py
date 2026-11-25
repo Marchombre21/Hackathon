@@ -94,6 +94,10 @@ def resolve_value(expr, ctx):
     if "var" in expr:
         return ctx["variables"].get(expr["var"])
     if "ref" in expr:
+        if ctx["lignes"] is None:
+            raise ValueError(
+                f"Une contrainte ne peut pas dependre d'un prix : {expr}"
+            )
         return ctx["lignes"].get(expr["ref"])
     if "const" in expr:
         return expr["const"]
@@ -136,7 +140,7 @@ def evaluate_condition(condition, ctx):
     raise ValueError(f"Operateur inconnu : {op}")
 
 
-# ------------------------------------------------------------------ calcul
+# ------------------------------------------------------------------ saisie
 
 def prepare_variables(base, saisie):
     """Applique les valeurs par defaut et verifie la saisie."""
@@ -173,32 +177,104 @@ def prepare_variables(base, saisie):
     return variables, erreurs
 
 
+# ------------------------------------------- etape 1 : verification des regles
+
+def apply_adjustments(base, ctx):
+    """Applique les contraintes "imposer" (ajustement d'un choix).
+
+    Un ajustement peut en declencher un autre : on recommence tant que
+    ca bouge. Renvoie les messages a afficher au client.
+    """
+    variables = ctx["variables"]
+    messages = []
+    for _ in range(10):
+        modifie = False
+        for contrainte in base.get("contraintes", []):
+            for action in contrainte["alors"]:
+                if "imposer" not in action and "forcer" not in action:
+                    continue
+                if not evaluate_condition(contrainte["si"], ctx):
+                    continue
+                cible = action.get("imposer") or action["forcer"]
+                if variables.get(cible["var"]) != cible["valeur"]:
+                    variables[cible["var"]] = cible["valeur"]
+                    messages.append(contrainte["message"])
+                    modifie = True
+        if not modifie:
+            return messages
+    raise RuntimeError(
+        "Les contraintes se contredisent (boucle de « imposer »)."
+    )
+
+
+def blocking_errors(base, ctx):
+    """Renvoie les messages des contraintes "bloquer" declenchees."""
+    erreurs = []
+    for contrainte in base.get("contraintes", []):
+        for action in contrainte["alors"]:
+            if action.get("bloquer"):
+                if evaluate_condition(contrainte["si"], ctx):
+                    erreurs.append(contrainte["message"])
+            elif "imposer" not in action and "forcer" not in action:
+                raise ValueError(f"Action inconnue : {action}")
+    return erreurs
+
+
+def check_rules(base, ctx, erreurs_saisie):
+    """Etape 1 : ajuste la configuration puis liste les erreurs bloquantes.
+
+    Aucun prix n'est calcule ici : les contraintes ne portent que sur
+    les variables saisies. Renvoie (erreurs, messages).
+    """
+    ctx["lignes"] = None  # interdit aux contraintes de lire un prix
+    messages = apply_adjustments(base, ctx)
+    erreurs = list(erreurs_saisie) + blocking_errors(base, ctx)
+    return erreurs, messages
+
+
+# ------------------------------------------------- etape 2 : calcul du prix
+
+def compute_line(ligne, ctx, detail, erreurs):
+    """Calcule une ligne de prix et l'ajoute a detail."""
+    if "si" in ligne and not evaluate_condition(ligne["si"], ctx):
+        return
+    try:
+        valeur = resolve_value(ligne["valeur"], ctx)
+    except OutOfGrid as e:
+        valeur = None
+        if str(e) and str(e) not in erreurs:
+            erreurs.append(str(e))
+    ctx["lignes"][ligne["id"]] = valeur
+    detail.append({
+        "id": ligne["id"],
+        "libelle": ligne["libelle"],
+        "valeur": valeur,
+        "compte_dans_total": ligne.get("compte_dans_total", True),
+    })
+
+
 def compute_lines(base, ctx):
-    """Calcule chaque ligne de prix. Renvoie (lignes detaillees, erreurs)."""
+    """Etape 2 : prix de base, puis regles de variation du prix.
+
+    - prix de base : lignes sans condition "si" (ex. lecture de la grille) ;
+    - variations   : lignes avec condition "si" (forfaits, plus-values).
+    Renvoie (lignes detaillees, erreurs de table).
+    """
     detail, erreurs = [], []
     ctx["lignes"] = {}
-    for ligne in base["lignes_prix"]:
-        if "si" in ligne and not evaluate_condition(ligne["si"], ctx):
-            continue
-        try:
-            valeur = resolve_value(ligne["valeur"], ctx)
-        except OutOfGrid as e:
-            valeur = None
-            if str(e) and str(e) not in erreurs:
-                erreurs.append(str(e))
-        ctx["lignes"][ligne["id"]] = valeur
-        detail.append({
-            "id": ligne["id"],
-            "libelle": ligne["libelle"],
-            "valeur": valeur,
-            "compte_dans_total": ligne.get("compte_dans_total", True),
-        })
+    lignes_prix = base["lignes_prix"]
+    prix_de_base = [ligne for ligne in lignes_prix if "si" not in ligne]
+    variations = [ligne for ligne in lignes_prix if "si" in ligne]
+    for ligne in prix_de_base + variations:
+        compute_line(ligne, ctx, detail, erreurs)
     return detail, erreurs
 
 
 def compute_price(base, saisie):
     """Renvoie un dict : variables, lignes, messages, erreurs, total.
 
+    1. verification des regles (saisie, ajustements, contraintes bloquantes) ;
+    2. calcul du prix (prix de base + variations), seulement si 1. est ok.
     Des qu'il y a une erreur bloquante : total vaut 0 et lignes est vide.
     """
     variables, erreurs_saisie = prepare_variables(base, saisie)
@@ -206,45 +282,19 @@ def compute_price(base, saisie):
         "variables": variables,
         "tables": {t["id"]: t for t in base["tables"]},
         "conditions": base.get("conditions", {}),
-        "lignes": {},
+        "lignes": None,
     }
-    messages = []
 
-    # Un "imposer" peut changer une variable : on recalcule tant que ca bouge.
-    for _ in range(10):
-        erreurs = list(erreurs_saisie)
-        lignes, erreurs_tables = compute_lines(base, ctx)
-        modifie = False
+    # Etape 1 : les regles
+    erreurs, messages = check_rules(base, ctx, erreurs_saisie)
 
-        for contrainte in base.get("contraintes", []):
-            if not evaluate_condition(contrainte["si"], ctx):
-                continue
-            for action in contrainte["alors"]:
-                if action.get("bloquer"):
-                    erreurs.append(contrainte["message"])
-                elif "imposer" in action or "forcer" in action:
-                    cible = action.get("imposer") or action["forcer"]
-                    if variables.get(cible["var"]) != cible["valeur"]:
-                        variables[cible["var"]] = cible["valeur"]
-                        messages.append(contrainte["message"])
-                        modifie = True
-                else:
-                    raise ValueError(f"Action inconnue : {action}")
-        # Si une contrainte explique deja le refus, son message suffit :
-        # on n'ajoute l'erreur technique de table que sinon.
-        if len(erreurs) == len(erreurs_saisie):
-            erreurs += erreurs_tables
-        if not modifie:
-            break
-    else:
-        raise RuntimeError(
-            "Les contraintes se contredisent (boucle de « imposer »)."
-        )
-
+    # Etape 2 : le prix (filet de securite : une case vide de la grille
+    # non couverte par une contrainte reste une erreur)
+    lignes, total = [], 0
+    if not erreurs:
+        lignes, erreurs = compute_lines(base, ctx)
     if erreurs:
-        # Une contrainte n'est pas respectee : prix a 0, aucun detail.
         lignes = []
-        total = 0
     else:
         somme = sum(
             ligne["valeur"] for ligne in lignes if ligne["compte_dans_total"]
