@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "fournisseur": {
+    "id": "fournisseur_demo",
+    "nom": "Fournisseur de démonstration"
+  },
+  "categories": [
+    {
+      "id": "FENETRES",
+      "libelle": "Fenêtres",
+      "ordre": 1,
+      "produits": [
+        {
+          "id": "OF1",
+          "libelle": "Fenêtre 1 vantail",
+          "fichier": "produits/OF1.json",
+          "ordre": 1,
+          "attributs": {
+            "gamme": "Résidence PVC",
+            "nb_vantaux": 1
+          }
+        }
+      ]
+    }
+  ]
+}
