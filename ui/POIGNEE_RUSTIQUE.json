@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "produit": {
+    "id": "POIGNEE_RUSTIQUE",
+    "libelle": "Poignée rustique sur boîtier",
+    "attributs": {
+      "gamme": "Quincaillerie décorative",
+      "unite_vente": "pièce"
+    }
+  },
+  "variables": [
+    {
+      "id": "finition",
+      "libelle": "Finition",
+      "type": "choix",
+      "obligatoire": true,
+      "options": [
+        { "id": "BLANC", "libelle": "Blanc 9016" },
+        { "id": "FER_PATINE", "libelle": "Fer patiné" },
+        { "id": "LAITON", "libelle": "Laiton" },
+        { "id": "VIEUX_LAITON", "libelle": "Vieux laiton" }
+      ]
+    }
+  ],
+  "tables": [],
+  "lignes_prix": [
+    {
+      "id": "P730",
+      "libelle": "Poignée rustique blanc 9016 (réf. 730)",
+      "si": { "egal": [{ "var": "finition" }, "BLANC"] },
+      "valeur": { "const": 105 },
+      "source": { "document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 44 }
+    },
+    {
+      "id": "P734",
+      "libelle": "Poignée rustique fer patiné (réf. 734)",
+      "si": { "egal": [{ "var": "finition" }, "FER_PATINE"] },
+      "valeur": { "const": 134 },
+      "source": { "document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 44 }
+    },
+    {
+      "id": "P732",
+      "libelle": "Poignée rustique laiton (réf. 732)",
+      "si": { "egal": [{ "var": "finition" }, "LAITON"] },
+      "valeur": { "const": 134 },
+      "source": { "document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 44 }
+    },
+    {
+      "id": "P731",
+      "libelle": "Poignée rustique vieux laiton (réf. 731)",
+      "si": { "egal": [{ "var": "finition" }, "VIEUX_LAITON"] },
+      "valeur": { "const": 134 },
+      "source": { "document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 44 }
+    }
+  ],
+  "contraintes": [],
+  "total": { "arrondi": 2 },
+  "tests": [
+    { "nom": "Blanc 9016", "entree": { "finition": "BLANC" }, "attendu": 105 },
+    { "nom": "Fer patiné", "entree": { "finition": "FER_PATINE" }, "attendu": 134 },
+    { "nom": "Laiton", "entree": { "finition": "LAITON" }, "attendu": 134 },
+    { "nom": "Vieux laiton", "entree": { "finition": "VIEUX_LAITON" }, "attendu": 134 },
+    { "nom": "Finition obligatoire", "entree": {}, "attendu": "refus" }
+  ]
+}

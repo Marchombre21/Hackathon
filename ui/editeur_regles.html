@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éditeur de règles</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--mut:#667085;--line:#d9dee7;--acc:#2457d6;--accbg:#e8eefc;--ok:#1a7f4b;--okbg:#e6f5ec;--err:#b42318;--errbg:#fdecea;--warn:#9a6700;--warnbg:#fff4d6;--code:#0f172a;--codeink:#e2e8f0}
+@media (prefers-color-scheme:dark){:root{--bg:#10131a;--card:#181c26;--ink:#e6e9f0;--mut:#9aa4b5;--line:#2b3242;--acc:#7da2ff;--accbg:#1c2744;--ok:#58d08f;--okbg:#14291f;--err:#ff8b80;--errbg:#34171a;--warn:#f0c15a;--warnbg:#33290f;--code:#0a0d13;--codeink:#d5dbe7}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:16px 20px;max-width:1300px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px 16px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.si{font-weight:700;color:var(--acc);min-width:42px}
+select,input[type=text],input[type=number],textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+textarea{width:100%;resize:vertical}
+input[type=number]{width:110px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:6px 12px}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.x{padding:4px 9px;color:var(--mut);margin-left:auto}
+.onglets{display:flex;gap:8px}
+.onglets button{flex:1;padding:10px}
+.onglets button.sel{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:700}
+.lien{font-weight:700}
+.field{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+.field input,.field textarea{color:var(--ink);font-size:15px}
+.phrase{font-size:16px;background:var(--accbg);border-radius:8px;padding:12px}
+pre{background:var(--code);color:var(--codeink);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;margin:0;max-height:340px}
+.msg{padding:8px 10px;border-radius:6px;margin-top:6px;font-size:14px}
+.msg.err{background:var(--errbg);color:var(--err)}.msg.warn,.msg.prop{background:var(--warnbg);color:var(--warn)}.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.todo{background:var(--bg);border:1px dashed var(--line);color:var(--mut)}.msg.todo ul{margin:6px 0 0;padding-left:18px}
+.mut{color:var(--mut);font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.choix{display:block;width:100%;text-align:left;margin-bottom:6px;font-size:14px}
+.choix.sel{background:var(--accbg);border-color:var(--acc)}
+.danger{color:var(--err);border-color:var(--err)}
+.tag{border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
+.tag.add{background:var(--okbg);color:var(--ok)}.tag.mod{background:var(--warnbg);color:var(--warn)}.tag.del{background:var(--errbg);color:var(--err)}
+.rel h3{font-size:14px;margin:16px 0 6px}.rel ul{margin:0;padding-left:18px}.rel li{margin-bottom:6px;font-size:14px}
+.hint{font-size:12.5px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Éditeur de règles <span class="mut">— interface développeur</span></h1>
+  <div class="mut">Produit : <b id="prodNom"></b></div></div>
+  <label class="mut">Ouvrir un autre produit (.json) <input type="file" id="fichier" accept=".json"></label>
+</header>
+<main>
+<div>
+  <div class="card" id="cardMode">
+    <h2>Que voulez-vous faire ?</h2>
+    <div class="onglets">
+      <button id="modeA">Ajouter une règle</button>
+      <button id="modeM">Modifier une règle</button>
+    </div>
+  </div>
+  <div class="card" id="cardChoix" style="display:none">
+    <h2>Règle à modifier</h2>
+    <div id="choixRegle"></div>
+  </div>
+  <div class="card" id="cardType">
+    <h2>Type de règle</h2>
+    <div class="onglets">
+      <button id="typeC">Faisabilité<br><span class="mut">bloquer, imposer, interdire…</span></button>
+      <button id="typeP">Prix<br><span class="mut">forfait, pourcentage, moins-value…</span></button>
+    </div>
+  </div>
+  <div class="card" id="cardCond">
+    <h2>1. Condition</h2>
+    <div id="conds"></div>
+    <button id="addCond">+ ajouter une condition</button>
+    <div class="hint">« et » est prioritaire sur « ou » : <i>A ou B et C</i> se lit <i>A ou (B et C)</i>.</div>
+  </div>
+  <div class="card" id="cardAction">
+    <h2>2. Action</h2>
+    <div id="acts"></div>
+    <button id="addAct">+ ajouter une action</button>
+    <label class="field" style="margin-top:12px">Message affiché au client<textarea id="rmsg" rows="2"></textarea></label>
+  </div>
+  <div class="card" id="cardCalcul">
+    <h2>2. Effet sur le prix</h2>
+    <div id="calcul"></div>
+    <label class="field" style="margin-top:12px">Libellé sur le devis<input type="text" id="rlib"></label>
+  </div>
+</div>
+<div>
+  <div class="card">
+    <h2 id="titreLecture">Lecture de la règle</h2>
+    <div class="phrase" id="phrase"></div>
+    <div id="problemes"></div>
+    <div class="actions">
+      <button class="primary" id="ajouter">Ajouter au produit</button>
+      <button class="danger" id="supprimer" style="display:none">Supprimer la règle</button>
+      <button id="copier">Copier le JSON</button>
+      <button id="relire">Relire le produit</button>
+      <button id="telecharger">Télécharger le produit</button>
+    </div>
+    <div id="retour"></div>
+  </div>
+  <div class="card" id="cardJson">
+    <h2>JSON de la règle</h2>
+    <pre id="json"></pre>
+  </div>
+  <div class="card rel" id="cardRelecture" style="display:none">
+    <h2>Relecture du produit</h2>
+    <div id="relecture"></div>
+  </div>
+</div>
+</main>
+
+<script id="logique">
+var VOCAB = {
+  operateurs: {
+    nombre: [['inf','est inférieur à'],['inf_egal','est inférieur ou égal à'],['sup','est supérieur à'],['sup_egal','est supérieur ou égal à'],['egal','est égal à'],['entre','est compris entre']],
+    choix: [['egal','est'],['contient','contient']]
+  },
+  /* statut : ok = schéma + moteur ; schema = schéma seulement ; proposition = absent du schéma */
+  effets: {
+    bloquer:  {libelle:'Bloquer la configuration', st:'ok'},
+    imposer:  {libelle:'Imposer une valeur', st:'ok'},
+    interdire:{libelle:'Interdire une valeur', st:'schema'},
+    avertir:  {libelle:'Avertir le client', st:'proposition'}
+  },
+  calculs: {
+    ajouter:    {libelle:'Ajouter un montant', st:'ok'},
+    soustraire: {libelle:'Retirer un montant (moins-value)', st:'schema'},
+    pourcentage:{libelle:'Appliquer un pourcentage', st:'schema'},
+    multiplier: {libelle:'Multiplier par un coefficient', st:'schema'}
+  },
+  par: {libelle:'multiplier par une quantité saisie', st:'proposition'},
+  raisons: {
+    schema:'prévu par le schéma, mais price_calcul.py ne le calcule pas encore',
+    proposition:'absent du schéma : à ajouter au schéma et au moteur'
+  }
+};
+
+function varDe(prod,id){ return (prod.variables||[]).filter(function(v){return v.id===id;})[0]; }
+function operateursDe(v){
+  if(v.type==='nombre') return VOCAB.operateurs.nombre;
+  return v.multiple ? [['contient','contient'],['non_contient','ne contient pas']]
+                    : [['egal','est'],['non_egal',"n'est pas"]];
+}
+function libOp(prod,k,varId){
+  var v=varDe(prod,varId), liste=v?operateursDe(v).concat(VOCAB.operateurs.nombre,VOCAB.operateurs.choix):VOCAB.operateurs.nombre;
+  var t=liste.filter(function(o){return o[0]===k;})[0]; return t?t[1]:k;
+}
+function libValeur(prod,varId,val){
+  var v=varDe(prod,varId);
+  if(v&&v.options){ var o=v.options.filter(function(x){return x.id===val;})[0]; if(o) return o.libelle; }
+  return val===null?'…':String(val);
+}
+function nb(x){ return x===''||x===undefined||x===null?null:Number(x); }
+
+/* ---- construction du JSON ---- */
+function feuille(c,prod){
+  var neg=/^non_/.test(c.op), op=c.op.replace(/^non_/,''), f;
+  if(c.kind==='ref') f={ref:c.ref};
+  else {
+    var v=varDe(prod,c.var), num=v&&v.type==='nombre';
+    var cv=function(x){ return num?nb(x):x; };
+    if(op==='entre') f={et:[{sup_egal:[{var:c.var},cv(c.val)]},{inf_egal:[{var:c.var},cv(c.val2)]}]};
+    else { var o={}; o[op]=[{var:c.var},cv(c.val)]; f=o; }
+  }
+  return neg?{non:f}:f;
+}
+function construireSi(conds,prod){
+  if(!conds.length) return null;
+  var groupes=[[]];
+  conds.forEach(function(c,i){
+    if(i>0&&c.lien==='ou') groupes.push([]);
+    groupes[groupes.length-1].push(feuille(c,prod));
+  });
+  var g=groupes.map(function(l){return l.length===1?l[0]:{et:l};});
+  return g.length===1?g[0]:{ou:g};
+}
+function construireAlors(acts){
+  return acts.map(function(a){
+    if(a.type==='bloquer') return {bloquer:true};
+    if(a.type==='avertir') return {avertir:true};
+    var o={}; o[a.type]={var:a.var,valeur:a.valeur}; return o;
+  });
+}
+function construireRegle(etat,prod){
+  var r, si=construireSi(etat.conds,prod);
+  if(etat.type==='prix'){
+    var k=etat.calc;
+    r={id:etat.id,libelle:etat.libelle};
+    if(si) r.si=si;
+    if(k.operateur!=='ajouter') r.operateur=k.operateur;
+    if((k.operateur==='pourcentage'||k.operateur==='multiplier')&&k.assiette) r.assiette=k.assiette;
+    r.valeur=k.mode==='table'?{table:k.table}:{const:nb(k.montant)};
+    if(k.par) r.par={var:k.par};
+  } else {
+    r={id:etat.id,si:si,alors:construireAlors(etat.acts),message:etat.message};
+  }
+  return r;
+}
+
+/* ---- lecture en français ---- */
+function texte(c,prod,parent){
+  var k=Object.keys(c)[0];
+  if(k==='et'&&c.et.length===2){
+    var a0=c.et[0], a1=c.et[1];
+    if(a0.sup_egal&&a1.inf_egal&&a0.sup_egal[0].var&&a1.inf_egal[0].var===a0.sup_egal[0].var){
+      var vv0=varDe(prod,a0.sup_egal[0].var);
+      return (vv0?vv0.libelle:a0.sup_egal[0].var)+' est compris entre '+libValeur(prod,'',a0.sup_egal[1])+' et '+libValeur(prod,'',a1.inf_egal[1]);
+    }
+  }
+  if(k==='et'||k==='ou'){
+    var s=c[k].map(function(x){return texte(x,prod,k);}).join(k==='et'?' et ':' ou ');
+    return (parent&&parent!==k)?'('+s+')':s;
+  }
+  if(k==='non'){
+    var ik=Object.keys(c.non)[0];
+    if(ik==='ref') return 'la condition « '+c.non.ref+' » n\'est pas remplie';
+    if(ik==='egal'||ik==='contient'){
+      var aa=c.non[ik][0], bb=c.non[ik][1], vv=varDe(prod,aa.var);
+      return (vv?vv.libelle:aa.var)+' '+(ik==='egal'?"n'est pas":'ne contient pas')+' '+libValeur(prod,aa.var,bb);
+    }
+    return 'pas ('+texte(c.non,prod,'non')+')';
+  }
+  if(k==='ref') return 'la condition « '+c.ref+' » est remplie';
+  var a=c[k][0], b=c[k][1], v=varDe(prod,a.var);
+  return (v?v.libelle:a.var)+' '+libOp(prod,k,a.var)+' '+libValeur(prod,a.var,b);
+}
+function texteActions(alors,prod){
+  return alors.map(function(a){
+    var k=Object.keys(a)[0];
+    if(k==='bloquer') return 'bloquer la configuration';
+    if(k==='avertir') return 'avertir le client';
+    var v=varDe(prod,a[k].var);
+    return (k==='imposer'?'imposer ':'interdire ')+'« '+(v?v.libelle:a[k].var)+' » = '+libValeur(prod,a[k].var,a[k].valeur);
+  }).join(' ; ');
+}
+function fr(x){ return x===null?'…':String(x).replace('.',','); }
+function textePrix(l,prod){
+  var op=l.operateur||'ajouter', v=l.valeur||{}, t=v.table!==undefined;
+  var val=t?'la valeur de la table « '+v.table+' »':fr(v.const);
+  var lref=(prod.lignes_prix||[]).filter(function(x){return x.id===l.assiette;})[0];
+  var ass=l.assiette?'« '+(lref?lref.libelle:l.assiette)+' »':'le prix calculé jusque-là', q;
+  if(op==='ajouter') q='ajouter '+(t?val:val+' €');
+  else if(op==='soustraire') q='retirer '+(t?val:val+' €');
+  else if(op==='pourcentage') q='appliquer '+(t?val:val+' %')+' sur '+ass;
+  else q='multiplier '+ass+' par '+val;
+  if(l.par){ var pv=varDe(prod,l.par.var); q+=', pour chaque unité de « '+(pv?pv.libelle:l.par.var)+' »'; }
+  return q;
+}
+function phrase(r,prod){
+  if(r.valeur!==undefined) return (r.si?'Si '+texte(r.si,prod)+', ':'Dans tous les cas : ')+textePrix(r,prod)+'.';
+  return 'Si '+texte(r.si,prod)+', alors '+texteActions(r.alors,prod)+'.';
+}
+
+function tousIds(prod){
+  return (prod.contraintes||[]).concat(prod.lignes_prix||[]).map(function(c){return c.id;});
+}
+function prochainId(prod){
+  var max=0;
+  tousIds(prod).forEach(function(id){ var m=/^R(\d+)$/.exec(id); if(m) max=Math.max(max,Number(m[1])); });
+  return 'R'+(max+1<10?'0':'')+(max+1);
+}
+
+function statutsUtilises(etat){
+  var u=[];
+  if(etat.type==='prix'){
+    var c=VOCAB.calculs[etat.calc.operateur];
+    if(c&&c.st!=='ok') u.push({st:c.st,nom:c.libelle});
+    if(etat.calc.par) u.push({st:VOCAB.par.st,nom:VOCAB.par.libelle});
+  } else {
+    etat.acts.forEach(function(a){ var e=VOCAB.effets[a.type]; if(e&&e.st!=='ok') u.push({st:e.st,nom:e.libelle}); });
+  }
+  return u;
+}
+
+function verifier(etat,prod){
+  var p=[];
+  if(etat.type==='contrainte'&&!etat.conds.length) p.push({niv:'err',txt:'Une règle de faisabilité a besoin d\'au moins une condition.'});
+  etat.conds.forEach(function(c,i){
+    var n='Condition '+(i+1)+' : ';
+    if(c.kind==='ref'){ if(!(prod.conditions||{})[c.ref]) p.push({niv:'err',txt:n+'condition nommée inconnue.'}); return; }
+    var v=varDe(prod,c.var);
+    if(!v) { p.push({niv:'err',txt:n+'champ inconnu.'}); return; }
+    if(v.type==='nombre'){
+      if(nb(c.val)===null||isNaN(nb(c.val))) p.push({niv:'err',txt:n+'saisir un nombre.'});
+      if(c.op==='entre'){
+        if(nb(c.val2)===null||isNaN(nb(c.val2))) p.push({niv:'err',txt:n+'saisir la seconde borne.'});
+        else if(nb(c.val)>nb(c.val2)) p.push({niv:'err',txt:n+'la première borne dépasse la seconde.'});
+      }
+    } else if(!c.val) p.push({niv:'err',txt:n+'choisir une valeur.'});
+  });
+  if(etat.type==='contrainte'){
+    etat.acts.forEach(function(a,i){
+      if(a.type!=='bloquer'&&a.type!=='avertir'){
+        var n='Action '+(i+1)+' : ';
+        if(!varDe(prod,a.var)) p.push({niv:'err',txt:n+'choisir un champ.'});
+        else if(!a.valeur) p.push({niv:'err',txt:n+'choisir une valeur.'});
+      }
+    });
+    if(!(etat.message||'').trim()) p.push({niv:'err',txt:'Écrire le message affiché au client.'});
+  } else {
+    var k=etat.calc;
+    if(!(etat.libelle||'').trim()) p.push({niv:'err',txt:'Donner un nom à la règle (il apparaît sur le devis).'});
+    if(k.mode==='table'){
+      if(!(prod.tables||[]).some(function(t){return t.id===k.table;})) p.push({niv:'err',txt:'Choisir une table.'});
+    } else if(nb(k.montant)===null||isNaN(nb(k.montant))) p.push({niv:'err',txt:'Saisir le montant.'});
+    if((k.operateur==='pourcentage'||k.operateur==='multiplier')&&k.assiette&&!(prod.lignes_prix||[]).some(function(l){return l.id===k.assiette;}))
+      p.push({niv:'err',txt:'La ligne de référence est introuvable.'});
+  }
+  statutsUtilises(etat).forEach(function(s){
+    p.push({niv:s.st==='proposition'?'prop':'warn',txt:'« '+s.nom+' » : '+VOCAB.raisons[s.st]+'.'+(s.st==='proposition'?' Ajout au produit désactivé.':'')});
+  });
+  return p;
+}
+
+/* ---- relire une règle existante dans le formulaire ---- */
+var OPS_CMP=['inf','inf_egal','sup','sup_egal','egal','contient'];
+function motifEntre(a,b){
+  return !!(a&&b&&a.sup_egal&&b.inf_egal&&a.sup_egal[0]&&a.sup_egal[0].var&&b.inf_egal[0]&&b.inf_egal[0].var===a.sup_egal[0].var
+    &&typeof a.sup_egal[1]==='number'&&typeof b.inf_egal[1]==='number');
+}
+function verifOp(r,prod){
+  var v=varDe(prod,r.var); if(!v) return null;
+  return operateursDe(v).some(function(o){return o[0]===r.op;})?r:null;
+}
+function ligneDe(n,prod){
+  var k=Object.keys(n)[0], r;
+  if(k==='ref') return {kind:'ref',ref:n.ref,op:'ref'};
+  if(k==='non'){
+    var m=n.non, mk=Object.keys(m)[0];
+    if(mk==='ref') return {kind:'ref',ref:m.ref,op:'non_ref'};
+    if(mk!=='egal'&&mk!=='contient') return null;
+    r=ligneDe(m,prod); if(!r) return null; r.op='non_'+mk; return verifOp(r,prod);
+  }
+  if(k==='et'&&n.et.length===2&&motifEntre(n.et[0],n.et[1])){
+    var ve=varDe(prod,n.et[0].sup_egal[0].var);
+    if(!ve||ve.type!=='nombre') return null;
+    return {kind:'var',var:ve.id,op:'entre',val:String(n.et[0].sup_egal[1]),val2:String(n.et[1].inf_egal[1])};
+  }
+  if(OPS_CMP.indexOf(k)<0) return null;
+  var a=n[k][0], b=n[k][1];
+  if(!a||typeof a!=='object'||!a.var||b===null||typeof b==='object') return null;
+  return verifOp({kind:'var',var:a.var,op:k,val:String(b),val2:''},prod);
+}
+function conditionsDepuisSi(si,prod){
+  if(!si) return [];
+  var k=Object.keys(si)[0], groupes;
+  function estEntre(g){ return g.et&&g.et.length===2&&motifEntre(g.et[0],g.et[1]); }
+  if(k==='ou') groupes=si.ou.map(function(g){ return (Object.keys(g)[0]==='et'&&!estEntre(g))?g.et:[g]; });
+  else if(k==='et'&&!estEntre(si)) groupes=[si.et];
+  else groupes=[[si]];
+  var rows=[];
+  for(var gi=0;gi<groupes.length;gi++){
+    for(var i=0;i<groupes[gi].length;i++){
+      var r=ligneDe(groupes[gi][i],prod); if(!r) return null;
+      r.lien=(i===0&&gi>0)?'ou':'et'; rows.push(r);
+    }
+  }
+  return rows;
+}
+/* renvoie {etat} ou {raison} quand la règle sort de ce que le formulaire sait représenter */
+function etatDepuisRegle(r,cle,prod){
+  var conds=conditionsDepuisSi(r.si,prod);
+  if(conds===null) return {raison:'ses conditions sont trop complexes pour l\'éditeur'};
+  var e={conds:conds,id:r.id,message:'',libelle:'',acts:[{type:'bloquer'}],
+    calc:{operateur:'ajouter',mode:'const',montant:'',table:((prod.tables||[])[0]||{}).id||'',assiette:'',par:''}};
+  if(cle==='contraintes'){
+    e.type='contrainte'; e.message=r.message||''; e.acts=[];
+    for(var i=0;i<(r.alors||[]).length;i++){
+      var a=r.alors[i], k=Object.keys(a)[0];
+      if(k==='bloquer'||k==='avertir') e.acts.push({type:k});
+      else if((k==='imposer'||k==='interdire')&&a[k]&&a[k].var) e.acts.push({type:k,var:a[k].var,valeur:a[k].valeur});
+      else return {raison:'l\'action « '+k+' » n\'est pas gérée par l\'éditeur'};
+    }
+    if(!e.acts.length) return {raison:'elle n\'a aucune action'};
+    return {etat:e};
+  }
+  e.type='prix'; e.libelle=r.libelle||'';
+  var op=r.operateur||'ajouter';
+  if(!VOCAB.calculs[op]) return {raison:'l\'opérateur « '+op+' » est inconnu'};
+  var v=r.valeur||{};
+  if(v.table!==undefined){ e.calc.mode='table'; e.calc.table=v.table; }
+  else if(typeof v.const==='number') e.calc.montant=String(v.const);
+  else return {raison:'sa valeur n\'est ni un montant fixe ni une table'};
+  e.calc.operateur=op; e.calc.assiette=r.assiette||''; e.calc.par=(r.par&&r.par.var)?r.par.var:'';
+  return {etat:e};
+}
+function estPrixDeBase(prod,l){
+  var b=(prod.lignes_prix||[]).filter(function(x){return !x.si&&(!x.operateur||x.operateur==='ajouter');})[0];
+  return b===l;
+}
+
+/* ---- comparer le produit à sa version d'origine ---- */
+function stable(o){
+  if(Array.isArray(o)) return '['+o.map(stable).join(',')+']';
+  if(o&&typeof o==='object') return '{'+Object.keys(o).sort().map(function(k){return JSON.stringify(k)+':'+stable(o[k]);}).join(',')+'}';
+  return JSON.stringify(o);
+}
+function indexRegles(p){
+  var m={};
+  (p.contraintes||[]).forEach(function(r){ m['c:'+r.id]={cle:'contraintes',r:r}; });
+  (p.lignes_prix||[]).forEach(function(r){ m['p:'+r.id]={cle:'lignes_prix',r:r}; });
+  return m;
+}
+function differences(orig,cur){
+  var a=indexRegles(orig), b=indexRegles(cur), d={ajoutees:[],modifiees:[],supprimees:[]};
+  Object.keys(b).forEach(function(k){
+    if(!a[k]) d.ajoutees.push(b[k]);
+    else if(stable(a[k].r)!==stable(b[k].r)) d.modifiees.push({avant:a[k],apres:b[k]});
+  });
+  Object.keys(a).forEach(function(k){ if(!b[k]) d.supprimees.push(a[k]); });
+  return d;
+}
+</script>
+
+<script>
+var PRODUIT_DEFAUT = {"schema_version": "1.0", "produit": {"id": "OF1", "libelle": "Fenêtre 1 vantail"}, "variables": [{"id": "L", "libelle": "Largeur (mm)", "type": "nombre", "unite": "mm"}, {"id": "H", "libelle": "Hauteur (mm)", "type": "nombre", "unite": "mm"}, {"id": "ouverture", "libelle": "Ouverture", "type": "choix", "obligatoire": true, "defaut": "OF", "options": [{"id": "OF", "libelle": "Ouvrant à la française"}, {"id": "OB1", "libelle": "Oscillo-battant"}]}, {"id": "traverse", "libelle": "Traverse", "type": "choix", "options": [{"id": "TRAVERSE", "libelle": "Traverse intermédiaire"}], "multiple": true}], "tables": [{"id": "grille_prix", "axes": ["H", "L"], "lecture": "cote_superieure", "coordonnees": {"H": [550, 650, 750, 850, 950, 1050, 1150, 1250, 1350, 1450, 1550, 1650, 1750, 1850, 1950, 2050, 2150, 2250, 2350], "L": [380, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400]}, "valeurs": [[355.140827, 363.747596, 373.755466, 384.047841, null, null, null, null, null, null, null], [364.904024, 373.755466, 384.047841, 394.59125, 414.088188, 582.397807, 594.112706, 652.687198, 717.955918, 789.918865, 868.57604], [374.98051, 384.047841, 394.59125, 405.419163, 424.916101, 435.45951, 615.868946, 677.790552, 744.732828, 818.369333, 900.373622], [384.804289, 394.59125, 405.971437, 415.979307, 434.388433, 448.730816, 467.123207, 691.179007, 759.79484, 836.778459, 920.456305], [395.646595, 405.419163, 416.782615, 426.807221, 444.931842, 466.319899, 485.800102, 711.26169, 783.224637, 861.881812, 947.233215], [408.161454, 416.782615, 426.807221, 436.815091, 455.759755, 484.729026, 504.744766, 733.01793, 804.980877, 885.311609, 974.010126], [417.739889, 426.807221, 437.350629, 447.375235, 466.319899, 502.318109, 523.706166, 753.100613, 828.410674, 912.08852, 1002.460593], [428.038624, 437.350629, 448.178542, 458.203148, 477.147813, 520.459466, 542.65083, 774.856853, 851.840471, 937.191874, 1030.911061], [435.829701, 448.178542, 462.537661, 484.729026, 514.217098, 537.496275, 560.223178, 794.939536, 873.596711, 962.295227, 1057.687972], [442.431883, 458.738687, 477.700086, 499.891451, 531.270643, 554.54982, 579.184578, 815.022219, 897.026508, 987.398581, 1086.138439], [530.255798, 550.750846, 574.582296, 594.882542, 629.52517, 655.766542, 680.4013, null, null, null, null], [541.915135, 564.022152, 589.727987, 614.362744, 646.29421, 673.355626, 699.345965, null, null, null, null], [554.55618, 577.828997, 604.890412, 630.596246, 663.347755, 685.53912, 718.826167, null, null, null, null], [568.207718, 592.17138, 620.036102, 646.29421, 679.865762, 709.906109, 737.770831, null, null, null, null], [579.821534, 605.42595, 635.198528, 662.259943, 696.099264, 728.298499, 756.447727, null, null, null, null], [595.214241, 620.588376, 650.093185, 678.510181, 713.152809, 746.439856, 775.927929, null, null, null, null], [606.873577, 633.859682, 665.238875, 694.743683, 729.386311, 764.832247, 794.872593, null, null, null, null], [634.450113, 664.703336, 699.881503, 710.441647, 747.795437, 782.973604, 813.833993, null, null, null, null], [685.01128, 698.525922, 714.240621, 726.40738, 765.920059, 800.010413, 833.314196, null, null, null, null]], "hors_limites": {"sous_min": "premiere_valeur", "sur_max": "refuser", "valeur_nulle": "refuser"}, "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "pv_traverse", "axes": ["L"], "lecture": "cote_superieure", "coordonnees": {"L": [380, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400]}, "valeurs": [92.04563, 92.643571, 95.506153, 97.066301, 98.739858, 102.086972, 105.434086, 108.873017, 112.311948, 115.750879, 119.18981], "hors_limites": {"sous_min": "premiere_valeur", "sur_max": "refuser", "valeur_nulle": "refuser"}, "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}], "conditions": {"ZONE_OB": {"ou": [{"et": [{"sup": [{"var": "H"}, 550]}, {"inf_egal": [{"var": "H"}, 650]}, {"sup": [{"var": "L"}, 800]}, {"inf_egal": [{"var": "L"}, 1400]}]}, {"et": [{"sup": [{"var": "H"}, 650]}, {"inf_egal": [{"var": "H"}, 750]}, {"sup": [{"var": "L"}, 900]}, {"inf_egal": [{"var": "L"}, 1400]}]}, {"et": [{"sup": [{"var": "H"}, 750]}, {"inf_egal": [{"var": "H"}, 1450]}, {"sup": [{"var": "L"}, 1000]}, {"inf_egal": [{"var": "L"}, 1400]}]}]}}, "lignes_prix": [{"id": "R00", "libelle": "Prix de base (grille)", "valeur": {"table": "grille_prix"}, "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R05", "libelle": "Forfait petites dimensions", "si": {"ou": [{"inf_egal": [{"var": "L"}, 380]}, {"inf_egal": [{"var": "H"}, 550]}]}, "valeur": {"const": 140}, "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R10", "libelle": "Plus-value oscillo-battant (hors zone où il est inclus)", "si": {"et": [{"egal": [{"var": "ouverture"}, "OB1"]}, {"non": {"ref": "ZONE_OB"}}]}, "valeur": {"const": 94}, "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 62}}, {"id": "R11", "libelle": "Plus-value traverse", "si": {"contient": [{"var": "traverse"}, "TRAVERSE"]}, "valeur": {"table": "pv_traverse"}, "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}], "contraintes": [{"id": "R01", "si": {"inf": [{"var": "L"}, 305]}, "alors": [{"bloquer": true}], "message": "La largeur ne peut pas être inférieure à 305 mm.", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R02", "si": {"inf": [{"var": "H"}, 305]}, "alors": [{"bloquer": true}], "message": "La hauteur ne peut pas être inférieure à 305 mm.", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R03", "si": {"et": [{"inf": [{"var": "L"}, 370]}, {"inf": [{"var": "H"}, 370]}]}, "alors": [{"bloquer": true}], "message": "Au moins un des deux côtés doit mesurer 370 mm ou plus.", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R04", "si": {"ou": [{"sup": [{"var": "L"}, 1400]}, {"sup": [{"var": "H"}, 2350]}]}, "alors": [{"bloquer": true}], "message": "Dimensions hors grille (largeur max 1 400 mm, hauteur max 2 350 mm) : demande spécifique.", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R06", "si": {"ref": "ZONE_OB"}, "alors": [{"imposer": {"var": "ouverture", "valeur": "OB1"}}], "message": "Dans cette zone de dimensions, l'oscillo-battant est obligatoire (déjà compris dans le prix).", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R09", "si": {"et": [{"sup": [{"var": "H"}, 1450]}, {"sup": [{"var": "L"}, 1000]}]}, "alors": [{"bloquer": true}], "message": "Au-delà de 1 450 mm de hauteur, la largeur maximale est de 1 000 mm.", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}, {"id": "R12", "si": {"et": [{"inf_egal": [{"var": "H"}, 550]}, {"sup": [{"var": "L"}, 700]}]}, "alors": [{"bloquer": true}], "message": "Jusqu'à 550 mm de hauteur, la largeur maximale est de 700 mm.", "source": {"document": "Tarif_Residence_PVC_2021_V3.pdf", "page": 26}}], "total": {"arrondi": 2}, "tests": [{"nom": "Exemple 1 du tarif (petite largeur)", "entree": {"L": 305, "H": 1350}, "attendu": 575.83, "note": "436 + 140 dans le tarif imprimé"}, {"nom": "Exemple 2 du tarif (petite hauteur)", "entree": {"L": 600, "H": 390}, "attendu": 513.76, "note": "374 + 140 dans le tarif imprimé"}, {"nom": "Zone grise : OB imposé, sans plus-value", "entree": {"L": 1000, "H": 750}, "attendu": 615.87, "attendu_valeurs": {"ouverture": "OB1"}}, {"nom": "Zone grise : OF choisi, remplacé par OB", "entree": {"L": 1000, "H": 750, "ouverture": "OF"}, "attendu": 615.87, "attendu_valeurs": {"ouverture": "OB1"}}, {"nom": "Hors zone : OB optionnel +94", "entree": {"L": 800, "H": 650, "ouverture": "OB1"}, "attendu": 508.09}, {"nom": "Hors zone : OF (défaut)", "entree": {"L": 800, "H": 650}, "attendu": 414.09}, {"nom": "Traverse", "entree": {"L": 1000, "H": 1000, "traverse": ["TRAVERSE"]}, "attendu": 610.18}, {"nom": "Refus : cote mini", "entree": {"L": 350, "H": 350}, "attendu": "refus"}, {"nom": "Refus : hors grille", "entree": {"L": 1500, "H": 1000}, "attendu": "refus"}, {"nom": "Refus : L>1000 au-delà de H 1450", "entree": {"L": 1200, "H": 1500}, "attendu": "refus"}, {"nom": "Refus : L>700 pour H<=550", "entree": {"L": 900, "H": 500}, "attendu": "refus"}]};
+var prod, origine, etat, mode='ajouter', cible=null, relecture=false, nb_ajoutees=0;
+
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function $(id){ return document.getElementById(id); }
+function suffixe(st){ return st==='ok'?'':(st==='schema'?' (schéma seul)':' (proposition)'); }
+
+function nouvelEtat(type){
+  var e={type:type,conds:type==='prix'?[]:[condParDefaut((prod.variables||[])[0])],
+    acts:[{type:'bloquer'}],id:prochainId(prod),message:'',libelle:'',
+    calc:{operateur:'ajouter',mode:'const',montant:'',table:((prod.tables||[])[0]||{}).id||'',assiette:'',par:''}};
+  return e;
+}
+function condParDefaut(v){
+  if(!v) return {lien:'et',kind:'var',var:'',op:'inf',val:'',val2:''};
+  return {lien:'et',kind:'var',var:v.id,op:operateursDe(v)[0][0],val:v.type==='nombre'?'':(v.options[0]||{}).id,val2:''};
+}
+function chargerProduit(p){
+  prod=p; if(!prod.conditions) prod.conditions={};
+  origine=JSON.parse(JSON.stringify(prod)); mode='ajouter'; cible=null;
+  $('prodNom').textContent=(prod.produit&&prod.produit.libelle?prod.produit.libelle+' ('+prod.produit.id+')':'(sans nom)');
+  etat=nouvelEtat('contrainte'); rendreTout();
+}
+
+/* ---------- formulaire ---------- */
+function rendreConds(){
+  var html='';
+  etat.conds.forEach(function(c,i){
+    html+='<div class="row" data-i="'+i+'">';
+    html+= i===0 ? '<span class="si">si</span>'
+      : '<select class="lien" data-f="lien"><option value="et"'+(c.lien==='et'?' selected':'')+'>et</option><option value="ou"'+(c.lien==='ou'?' selected':'')+'>ou</option></select>';
+    html+='<select data-f="cible">';
+    (prod.variables||[]).forEach(function(v){
+      html+='<option value="var:'+esc(v.id)+'"'+((c.kind==='var'&&c.var===v.id)?' selected':'')+'>'+esc(v.libelle)+'</option>';
+    });
+    var refs=Object.keys(prod.conditions||{});
+    if(refs.length){
+      html+='<optgroup label="Conditions nommées">';
+      refs.forEach(function(r){ html+='<option value="ref:'+esc(r)+'"'+((c.kind==='ref'&&c.ref===r)?' selected':'')+'>'+esc(r)+'</option>'; });
+      html+='</optgroup>';
+    }
+    html+='</select>';
+    if(c.kind==='ref'){
+      html+='<select data-f="op"><option value="ref"'+(c.op==='ref'?' selected':'')+'>est remplie</option><option value="non_ref"'+(c.op==='non_ref'?' selected':'')+'>n\'est pas remplie</option></select>';
+    }
+    if(c.kind==='var'){
+      var v=varDe(prod,c.var);
+      if(v){
+        html+='<select data-f="op">';
+        operateursDe(v).forEach(function(o){ html+='<option value="'+o[0]+'"'+(c.op===o[0]?' selected':'')+'>'+o[1]+'</option>'; });
+        html+='</select>';
+        if(v.type==='nombre'){
+          html+='<input type="number" data-f="val" value="'+esc(c.val)+'" placeholder="valeur">';
+          if(c.op==='entre') html+=' et <input type="number" data-f="val2" value="'+esc(c.val2||'')+'" placeholder="valeur">';
+          if(v.unite) html+='<span class="mut">'+esc(v.unite)+'</span>';
+        } else {
+          html+='<select data-f="val">';
+          v.options.forEach(function(o){ html+='<option value="'+esc(o.id)+'"'+(c.val===o.id?' selected':'')+'>'+esc(o.libelle)+'</option>'; });
+          html+='</select>';
+        }
+      }
+    }
+    html+= (etat.type==='prix'||etat.conds.length>1) ? '<button class="x" data-del title="Supprimer">✕</button>' : '';
+    html+='</div>';
+  });
+  if(etat.type==='prix'&&!etat.conds.length) html='<div class="mut" style="margin-bottom:8px">Cette règle de prix s\'applique à toutes les configurations. Ajoutez une condition pour la limiter à certains cas.</div>';
+  $('conds').innerHTML=html;
+}
+function rendreActs(){
+  var html='';
+  etat.acts.forEach(function(a,i){
+    html+='<div class="row" data-i="'+i+'"><span class="si">alors</span><select data-f="type">';
+    Object.keys(VOCAB.effets).forEach(function(id){
+      var d=VOCAB.effets[id]; html+='<option value="'+id+'"'+(a.type===id?' selected':'')+'>'+d.libelle+suffixe(d.st)+'</option>';
+    });
+    html+='</select>';
+    if(a.type!=='bloquer'&&a.type!=='avertir'){
+      var vars=(prod.variables||[]).filter(function(v){return v.type==='choix';});
+      html+='<select data-f="var"><option value="">— champ —</option>';
+      vars.forEach(function(v){ html+='<option value="'+esc(v.id)+'"'+(a.var===v.id?' selected':'')+'>'+esc(v.libelle)+'</option>'; });
+      html+='</select> = <select data-f="valeur"><option value="">— valeur —</option>';
+      var v=varDe(prod,a.var);
+      if(v) v.options.forEach(function(o){ html+='<option value="'+esc(o.id)+'"'+(a.valeur===o.id?' selected':'')+'>'+esc(o.libelle)+'</option>'; });
+      html+='</select>';
+    }
+    html+= etat.acts.length>1 ? '<button class="x" data-del title="Supprimer">✕</button>' : '';
+    html+='</div>';
+  });
+  $('acts').innerHTML=html;
+}
+function rendreCalcul(){
+  var k=etat.calc, h='<div class="row"><span class="si">alors</span><select data-c="operateur">';
+  Object.keys(VOCAB.calculs).forEach(function(id){
+    var d=VOCAB.calculs[id]; h+='<option value="'+id+'"'+(k.operateur===id?' selected':'')+'>'+d.libelle+suffixe(d.st)+'</option>';
+  });
+  h+='</select></div>';
+  var tables=prod.tables||[], pct=k.operateur==='pourcentage', mult=k.operateur==='multiplier';
+  h+='<div class="row"><select data-c="mode"><option value="const"'+(k.mode==='const'?' selected':'')+'>'+(pct?'Pourcentage fixe':mult?'Coefficient fixe':'Montant fixe')+'</option>'+
+     (tables.length?'<option value="table"'+(k.mode==='table'?' selected':'')+'>Valeur lue dans une table</option>':'')+'</select>';
+  if(k.mode==='table'&&tables.length){
+    h+='<select data-c="table">'+tables.map(function(t){return '<option value="'+esc(t.id)+'"'+(k.table===t.id?' selected':'')+'>'+esc(t.id)+'</option>';}).join('')+'</select>';
+  } else {
+    h+='<input type="number" step="any" data-c="montant" value="'+esc(k.montant)+'" placeholder="valeur">'+(pct?'<span class="mut">%</span>':mult?'':'<span class="mut">€</span>');
+  }
+  h+='</div>';
+  if(pct||mult){
+    h+='<div class="row"><span class="mut">à partir de</span><select data-c="assiette"><option value="">le prix calculé jusque-là (par défaut)</option>'+
+      (prod.lignes_prix||[]).map(function(l){return '<option value="'+esc(l.id)+'"'+(k.assiette===l.id?' selected':'')+'>'+esc(l.id+' — '+l.libelle)+'</option>';}).join('')+'</select></div>';
+    if(pct) h+='<div class="hint">Pourcentage : 40 pour +40 %, valeur négative pour une minoration (−6).</div>';
+  }
+  var nombres=(prod.variables||[]).filter(function(v){return v.type==='nombre';});
+  h+='<div class="row"><span class="mut">Quantité</span><select data-c="par"><option value="">sans quantité (une fois)</option>'+
+    nombres.map(function(v){return '<option value="'+esc(v.id)+'"'+(k.par===v.id?' selected':'')+'>× '+esc(v.libelle)+suffixe('proposition')+'</option>';}).join('')+'</select></div>';
+  $('calcul').innerHTML=h;
+}
+/* ---------- choix de la règle à modifier ---------- */
+function rendreChoix(){
+  var h='';
+  function groupe(titre,cle){
+    var items='';
+    (prod[cle]||[]).forEach(function(r,i){
+      if(cle==='lignes_prix'&&estPrixDeBase(prod,r)) return;
+      var sel=!!cible&&cible.cle===cle&&cible.index===i;
+      if(cible&&!sel) return;
+      items+='<button class="choix'+(sel?' sel':'')+'" data-cle="'+cle+'" data-i="'+i+'"><b>'+esc(r.id)+'</b> '+esc(phrase(r,prod))+'<br><small>'+esc(r.libelle||r.message||'')+'</small></button>';
+    });
+    if(items) h+='<div class="mut" style="margin-top:6px"><b>'+titre+'</b></div>'+items;
+  }
+  groupe('Règles de faisabilité','contraintes'); groupe('Règles de prix','lignes_prix');
+  if(cible) h+='<button id="autreRegle" style="margin-top:6px">Choisir une autre règle</button>';
+  $('choixRegle').innerHTML=h||'<span class="mut">Ce produit n\'a pas encore de règle.</span>';
+}
+function choisirRegle(cle,i){
+  var res=etatDepuisRegle(prod[cle][i],cle,prod);
+  if(!res.etat){
+    $('retour').innerHTML='<div class="msg warn">La règle '+esc(prod[cle][i].id)+' ne peut pas être modifiée ici : '+esc(res.raison)+'. Modifiez-la directement dans le fichier JSON.</div>';
+    return;
+  }
+  etat=res.etat; cible={cle:cle,index:i}; $('retour').innerHTML=''; rendreTout();
+}
+function setMode(m){ mode=m; cible=null; etat=nouvelEtat('contrainte'); $('retour').innerHTML=''; rendreTout(); }
+
+/* ---------- relecture de l'ensemble du produit ---------- */
+function rendreRelecture(){
+  $('cardRelecture').style.display=relecture?'':'none';
+  $('relire').textContent=relecture?'Masquer la relecture':'Relire le produit';
+  if(!relecture) return;
+  var d=differences(origine,prod), h='', marque={};
+  d.ajoutees.forEach(function(x){ marque[x.cle+x.r.id]='<span class="tag add">nouvelle</span> '; });
+  d.modifiees.forEach(function(x){ marque[x.apres.cle+x.apres.r.id]='<span class="tag mod">modifiée</span> '; });
+
+  h+='<h3>Modifications depuis l\'ouverture du fichier</h3>';
+  if(!d.ajoutees.length&&!d.modifiees.length&&!d.supprimees.length) h+='<p class="mut">Aucune modification.</p>';
+  else {
+    h+='<ul>';
+    d.ajoutees.forEach(function(x){ h+='<li><span class="tag add">ajoutée</span> <b>'+esc(x.r.id)+'</b> '+esc(phrase(x.r,prod))+'</li>'; });
+    d.modifiees.forEach(function(x){ h+='<li><span class="tag mod">modifiée</span> <b>'+esc(x.apres.r.id)+'</b><br>avant : '+esc(phrase(x.avant.r,origine))+'<br>après : '+esc(phrase(x.apres.r,prod))+'</li>'; });
+    d.supprimees.forEach(function(x){ h+='<li><span class="tag del">supprimée</span> <b>'+esc(x.r.id)+'</b> '+esc(phrase(x.r,origine))+'</li>'; });
+    h+='</ul>';
+  }
+
+  h+='<h3>Produit</h3><p>'+esc(prod.produit?prod.produit.libelle+' ('+prod.produit.id+')':'(sans nom)')+'</p>';
+  h+='<h3>Champs saisis par le client</h3><ul>';
+  (prod.variables||[]).forEach(function(v){
+    h+='<li><b>'+esc(v.libelle)+'</b> — '+(v.type==='nombre'?'nombre'+(v.unite?' en '+esc(v.unite):''):
+      'choix'+(v.multiple?' multiple':'')+' : '+(v.options||[]).map(function(o){return esc(o.libelle);}).join(', '))+(v.obligatoire?' (obligatoire)':'')+'</li>';
+  });
+  h+='</ul>';
+  if((prod.tables||[]).length){
+    h+='<h3>Tables de valeurs</h3><ul>';
+    prod.tables.forEach(function(tb){
+      var dims=(tb.axes||[]).map(function(a){return a+' ('+((tb.coordonnees||{})[a]||[]).length+' valeurs)';}).join(' × ');
+      h+='<li><b>'+esc(tb.id)+'</b> — '+esc(dims)+'</li>';
+    });
+    h+='</ul>';
+  }
+  var noms=Object.keys(prod.conditions||{});
+  if(noms.length){
+    h+='<h3>Conditions nommées</h3><ul>';
+    noms.forEach(function(n){ h+='<li><b>'+esc(n)+'</b> : '+esc(texte(prod.conditions[n],prod))+'</li>'; });
+    h+='</ul>';
+  }
+  var base=(prod.lignes_prix||[]).filter(function(l){return estPrixDeBase(prod,l);})[0];
+  if(base) h+='<h3>Prix de base</h3><p>'+esc(base.libelle)+' — '+esc(textePrix(base,prod))+'</p>';
+  function bloc(titre,cle){
+    var l=(prod[cle]||[]).filter(function(r){return !(cle==='lignes_prix'&&estPrixDeBase(prod,r));});
+    if(!l.length) return;
+    h+='<h3>'+titre+'</h3><ul>';
+    l.forEach(function(r){ h+='<li>'+(marque[cle+r.id]||'')+'<b>'+esc(r.id)+'</b> '+esc(phrase(r,prod))+'<br><small class="mut">'+esc(r.libelle||r.message||'')+'</small></li>'; });
+    h+='</ul>';
+  }
+  bloc('Règles de faisabilité','contraintes'); bloc('Règles de prix','lignes_prix');
+  h+='<h3>Tests</h3><p>'+((prod.tests||[]).length)+' test(s) dans la fiche. Total arrondi à '+esc((prod.total||{}).arrondi)+' décimale(s).</p>';
+  h+='<details><summary>JSON complet du produit</summary><pre style="margin-top:8px">'+esc(JSON.stringify(prod,null,2))+'</pre></details>';
+  $('relecture').innerHTML=h;
+}
+
+/* ---------- sorties ---------- */
+function rendreSorties(){
+  var vis=(mode!=='modifier')||!!cible;
+  $('cardJson').style.display=vis?'':'none'; $('ajouter').style.display=vis?'':'none'; $('copier').style.display=vis?'':'none';
+  if(!vis){ $('phrase').textContent='Choisissez dans la liste la règle à modifier.'; $('problemes').innerHTML=''; return; }
+  var probs=verifier(etat,prod), regle=null, html='';
+  try{ regle=construireRegle(etat,prod); }catch(e){ regle=null; }
+  if(regle){ $('phrase').textContent=phrase(regle,prod); $('json').textContent=JSON.stringify(regle,null,2); }
+  var afaire=probs.filter(function(p){return p.niv==='err';});
+  if(afaire.length) html+='<div class="msg todo">Pour '+(cible?'enregistrer la modification':'ajouter la règle')+', il reste à compléter :<ul>'+afaire.map(function(p){return '<li>'+esc(p.txt)+'</li>';}).join('')+'</ul></div>';
+  probs.filter(function(p){return p.niv!=='err';}).forEach(function(p){ html+='<div class="msg '+p.niv+'">'+esc(p.txt)+'</div>'; });
+  $('problemes').innerHTML=html;
+  var err=probs.some(function(p){return p.niv==='err';}), prop=probs.some(function(p){return p.niv==='prop';});
+  $('ajouter').disabled=err||prop; $('copier').disabled=err;
+}
+function rendreType(){
+  var p=etat.type==='prix', m=mode==='modifier', vis=!m||!!cible;
+  $('modeA').className=m?'':'sel'; $('modeM').className=m?'sel':'';
+  $('cardChoix').style.display=m?'':'none'; $('cardType').style.display=m?'none':'';
+  $('cardCond').style.display=vis?'':'none';
+  $('cardAction').style.display=(vis&&!p)?'':'none'; $('cardCalcul').style.display=(vis&&p)?'':'none';
+  $('typeC').className=p?'':'sel'; $('typeP').className=p?'sel':'';
+  $('ajouter').textContent=cible?'Enregistrer la modification':'Ajouter au produit';
+  $('supprimer').style.display=cible?'':'none';
+  $('titreLecture').textContent=cible?'Lecture de la règle '+etat.id:'Lecture de la règle';
+}
+function rendreTout(){
+  rendreType(); rendreChoix(); rendreConds(); rendreActs(); rendreCalcul();
+  $('rmsg').value=etat.message; $('rlib').value=etat.libelle;
+  rendreSorties(); rendreRelecture();
+}
+
+/* ---------- événements ---------- */
+function index(el){ return Number(el.closest('.row').dataset.i); }
+function choisirType(t){ if(etat.type!==t){ etat=nouvelEtat(t); rendreTout(); } }
+$('typeC').onclick=function(){ choisirType('contrainte'); };
+$('typeP').onclick=function(){ choisirType('prix'); };
+$('conds').addEventListener('input',function(e){
+  var f=e.target.dataset.f; if(!f) return; var c=etat.conds[index(e.target)];
+  if(f==='val'||f==='val2'||f==='lien'||f==='op'){
+    c[f]=e.target.value;
+    if(f==='lien'||f==='op') rendreConds();
+    rendreSorties();
+  }
+});
+$('conds').addEventListener('change',function(e){
+  var f=e.target.dataset.f; if(f!=='cible') return; var c=etat.conds[index(e.target)], parts=e.target.value.split(':'), id=parts.slice(1).join(':');
+  if(parts[0]==='ref'){ c.kind='ref'; c.ref=id; c.op='ref'; }
+  else { var n=condParDefaut(varDe(prod,id)); c.kind='var'; c.var=id; c.op=n.op; c.val=n.val; c.val2=''; }
+  rendreConds(); rendreSorties();
+});
+$('conds').addEventListener('click',function(e){
+  if(e.target.hasAttribute('data-del')){ etat.conds.splice(index(e.target),1); rendreConds(); rendreSorties(); }
+});
+$('addCond').onclick=function(){
+  var n=condParDefaut((prod.variables||[])[0]); n.lien='et'; etat.conds.push(n); rendreConds(); rendreSorties();
+};
+$('acts').addEventListener('change',function(e){
+  var f=e.target.dataset.f; if(!f) return; var a=etat.acts[index(e.target)];
+  a[f]=e.target.value;
+  if(f==='type'&&(a.type==='bloquer'||a.type==='avertir')){ delete a.var; delete a.valeur; }
+  if(f==='var') a.valeur='';
+  rendreActs(); rendreSorties();
+});
+$('acts').addEventListener('click',function(e){
+  if(e.target.hasAttribute('data-del')){ etat.acts.splice(index(e.target),1); rendreActs(); rendreSorties(); }
+});
+$('addAct').onclick=function(){ etat.acts.push({type:'imposer',var:'',valeur:''}); rendreActs(); rendreSorties(); };
+$('calcul').addEventListener('input',function(e){
+  var f=e.target.dataset.c; if(!f) return; etat.calc[f]=e.target.value;
+  if(f==='operateur'||f==='mode') rendreCalcul();
+  rendreSorties();
+});
+$('rmsg').oninput=function(){ etat.message=this.value; rendreSorties(); };
+$('rlib').oninput=function(){ etat.libelle=this.value; rendreSorties(); };
+
+function telecharger(nom,contenu){
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([contenu],{type:'application/json'})); a.download=nom; a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+}
+$('modeA').onclick=function(){ setMode('ajouter'); };
+$('modeM').onclick=function(){ setMode('modifier'); };
+$('choixRegle').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  if(b.id==='autreRegle'){ cible=null; etat=nouvelEtat('contrainte'); $('retour').innerHTML=''; rendreTout(); }
+  else if(b.dataset.cle) choisirRegle(b.dataset.cle,Number(b.dataset.i));
+});
+$('relire').onclick=function(){ relecture=!relecture; rendreRelecture(); };
+$('ajouter').onclick=function(){
+  var r=construireRegle(etat,prod), cle=etat.type==='prix'?'lignes_prix':'contraintes', msg;
+  if(cible){
+    var ancien=prod[cible.cle][cible.index];
+    if(ancien.source) r.source=ancien.source;
+    prod[cible.cle][cible.index]=r;
+    msg='Règle '+r.id+' modifiée.';
+    cible=null;
+  } else {
+    prod[cle]=(prod[cle]||[]).concat([r]); nb_ajoutees++;
+    msg='Règle '+r.id+' ajoutée au produit.';
+  }
+  $('retour').innerHTML='<div class="msg ok">'+esc(msg)+' Vérifiez avec « Relire le produit », puis cliquez sur « Télécharger le produit » pour enregistrer le fichier.</div>';
+  etat=nouvelEtat('contrainte'); rendreTout();
+};
+$('supprimer').onclick=function(){
+  if(!cible||!window.confirm('Supprimer la règle '+etat.id+' du produit ?')) return;
+  var id=etat.id; prod[cible.cle].splice(cible.index,1); cible=null;
+  $('retour').innerHTML='<div class="msg ok">Règle '+esc(id)+' supprimée. Vérifiez avec « Relire le produit ».</div>';
+  etat=nouvelEtat('contrainte'); rendreTout();
+};
+$('copier').onclick=function(){
+  var t=$('json').textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){
+    $('retour').innerHTML='<div class="msg ok">JSON copié.</div>';
+  },function(){ $('retour').innerHTML='<div class="msg warn">Copie impossible : sélectionnez le JSON à la main.</div>'; });
+};
+$('telecharger').onclick=function(){
+  var nom=((prod.produit&&prod.produit.id)||'produit')+'.json';
+  telecharger(nom,JSON.stringify(prod,null,2)+'\n');
+};
+$('fichier').onchange=function(){
+  var f=this.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var p=JSON.parse(r.result);
+      if(!Array.isArray(p.variables)) throw new Error('clé « variables » absente : ce n\'est pas une fiche produit.');
+      nb_ajoutees=0; relecture=false; chargerProduit(p);
+      $('retour').innerHTML='<div class="msg ok">Produit chargé : '+esc(f.name)+'</div>';
+    }catch(e){ $('retour').innerHTML='<div class="msg err">Fichier refusé : '+esc(e.message)+'</div>'; }
+  };
+  r.readAsText(f);
+};
+
+chargerProduit(JSON.parse(JSON.stringify(PRODUIT_DEFAUT)));
+</script>
+</body>
+</html>
