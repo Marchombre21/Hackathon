@@ -2,14 +2,30 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/catalogue.schema.json",
   "title": "Catalogue",
-  "description": "Index d'un fournisseur : catégories contenant des produits. Chaque produit renvoie vers son fichier JSON.",
+  "description": "Snapshot du catalogue d'un fournisseur : catégories contenant des produits. Chaque produit renvoie vers une version immuable de son fichier JSON, identifiée par l'empreinte sha256 de son contenu. Le snapshot ne copie aucun produit, il les référence.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "fournisseur", "categories"],
+  "required": ["schema_version", "snapshot", "date", "fournisseur", "categories"],
   "properties": {
     "schema_version": {
       "type": "string",
-      "pattern": "^\\d+\\.\\d+$"
+      "pattern": "^\\d+\\.\\d+$",
+      "description": "Version du format de ce schéma, pas du contenu du catalogue."
+    },
+    "snapshot": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Numéro lisible du snapshot, croissant. Rattache les sessions de configuration et les commandes à une version du catalogue."
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date de publication du snapshot (AAAA-MM-JJ)."
+    },
+    "precedent": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Numéro du snapshot précédent, utilisé pour générer le fichier d'écarts. Absent pour le premier snapshot."
     },
     "fournisseur": {
       "type": "object",
@@ -105,8 +121,8 @@
         },
         "fichier": {
           "type": "string",
-          "pattern": "^produits/[A-Za-z0-9_]+\\.json$",
-          "description": "Chemin du JSON produit, relatif au dossier de la version ; produit.id doit y être identique à id."
+          "pattern": "^produits/[A-Za-z0-9_]+/[0-9a-f]{64}\\.json$",
+          "description": "Chemin du JSON produit, relatif au dossier du fournisseur : produits/<id>/<empreinte>.json. Le dossier doit être identique à id et à produit.id dans la fiche. L'empreinte est le sha256 de la forme canonique de la fiche (clés triées, sérialisation normalisée) ; la fiche ne contient pas sa propre empreinte. Un fichier publié n'est jamais modifié ni supprimé."
         },
         "attributs": {
           "type": "object",

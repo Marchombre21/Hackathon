@@ -12,6 +12,7 @@ Utilisation :
     python extraire_tarif.py tarif.xlsx
     python extraire_tarif.py tarif.xlsx sortie.json --feuille "Feuil1" --nom-ligne2 plus_value_ob
 """
+
 import argparse
 import json
 import re
@@ -57,7 +58,9 @@ def texte(valeur):
 
 def cle_plus_value(libelle):
     """'+value traverse' -> 'traverse' ; '+ value seuil alu' -> 'seuil_alu'."""
-    sans_accent = unicodedata.normalize("NFKD", libelle).encode("ascii", "ignore").decode()
+    sans_accent = (
+        unicodedata.normalize("NFKD", libelle).encode("ascii", "ignore").decode()
+    )
     mots = re.sub(r"[^a-z0-9]+", " ", sans_accent.lower()).split()
     mots = [m for m in mots if m not in ("value", "plus")]
     return "_".join(mots) or "plus_value"
@@ -79,22 +82,37 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
     ws = classeur[feuille] if feuille else classeur.active
     lignes = [list(l) for l in ws.iter_rows(values_only=True)]
 
-    i_entete, largeurs = trouver_entete(lignes)   # {index colonne: largeur}
+    i_entete, largeurs = trouver_entete(lignes)  # {index colonne: largeur}
     autres_colonnes = [j for j in range(len(lignes[i_entete])) if j not in largeurs]
 
     cases, plus_values, alertes = [], {}, []
-    en_attente = None          # premiere ligne (prix) d'une hauteur
-    libelle_pv = None          # libelle de plus-value en cours
+    en_attente = None  # premiere ligne (prix) d'une hauteur
+    libelle_pv = None  # libelle de plus-value en cours
 
     for i in range(i_entete + 1, len(lignes)):
         ligne = lignes[i]
         no = i + 1  # numero de ligne Excel, pour les messages
-        valeurs = {l: nombre(ligne[j]) for j, l in largeurs.items()
-                   if j < len(ligne) and nombre(ligne[j]) is not None}
-        hauteur = next((nombre(ligne[j]) for j in autres_colonnes
-                        if j < len(ligne) and nombre(ligne[j]) is not None), None)
-        libelle = next((texte(ligne[j]) for j in autres_colonnes
-                        if j < len(ligne) and texte(ligne[j])), None)
+        valeurs = {
+            l: nombre(ligne[j])
+            for j, l in largeurs.items()
+            if j < len(ligne) and nombre(ligne[j]) is not None
+        }
+        hauteur = next(
+            (
+                nombre(ligne[j])
+                for j in autres_colonnes
+                if j < len(ligne) and nombre(ligne[j]) is not None
+            ),
+            None,
+        )
+        libelle = next(
+            (
+                texte(ligne[j])
+                for j in autres_colonnes
+                if j < len(ligne) and texte(ligne[j])
+            ),
+            None,
+        )
 
         # Lignes de plus-values (libelle commencant par "+")
         if libelle and libelle.startswith("+"):
@@ -114,10 +132,14 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
 
         h = en_attente["hauteur"] if en_attente["hauteur"] is not None else hauteur
         if h is None:
-            sys.exit(f"Erreur : hauteur introuvable pour les lignes {en_attente['no']}-{no}.")
+            sys.exit(
+                f"Erreur : hauteur introuvable pour les lignes {en_attente['no']}-{no}."
+            )
         if set(en_attente["valeurs"]) != set(valeurs):
-            alertes.append(f"H {h} : les deux lignes n'ont pas les memes colonnes remplies "
-                           f"(lignes {en_attente['no']}-{no}).")
+            alertes.append(
+                f"H {h} : les deux lignes n'ont pas les memes colonnes remplies "
+                f"(lignes {en_attente['no']}-{no})."
+            )
         for l in sorted(en_attente["valeurs"]):
             case = {"l": l, "h": h, "prix": en_attente["valeurs"][l]}
             if l in valeurs:
@@ -126,7 +148,9 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
         en_attente = None
 
     if en_attente is not None:
-        alertes.append(f"Ligne {en_attente['no']} : ligne de prix sans seconde ligne, ignoree.")
+        alertes.append(
+            f"Ligne {en_attente['no']} : ligne de prix sans seconde ligne, ignoree."
+        )
 
     # Plus-values : une entree par largeur
     liste_pv = []
@@ -137,8 +161,12 @@ def extraire(chemin, feuille=None, nom_ligne2="ligne2"):
             liste_pv.append(entree)
 
     alertes += controler(cases)
-    return {"source": Path(chemin).name, "feuille": ws.title,
-            "cases": cases, "plus_values": liste_pv}, alertes
+    return {
+        "source": Path(chemin).name,
+        "feuille": ws.title,
+        "cases": cases,
+        "plus_values": liste_pv,
+    }, alertes
 
 
 def controler(cases):
@@ -156,28 +184,39 @@ def controler(cases):
             for (a, pa), (b, pb) in zip(serie, serie[1:]):
                 if pb < pa:
                     autre = "H" if axe == 0 else "L"
-                    alertes.append(f"{autre} {fixe} : le prix baisse quand la {nom} "
-                                   f"passe de {a} a {b} ({pa} -> {pb}).")
+                    alertes.append(
+                        f"{autre} {fixe} : le prix baisse quand la {nom} "
+                        f"passe de {a} a {b} ({pa} -> {pb})."
+                    )
     return alertes
 
 
 def main():
     p = argparse.ArgumentParser(description="Grille de tarif Excel -> JSON")
     p.add_argument("excel", help="fichier .xlsx")
-    p.add_argument("sortie", nargs="?", help="fichier JSON (defaut : meme nom en .json)")
+    p.add_argument(
+        "sortie", nargs="?", help="fichier JSON (defaut : meme nom en .json)"
+    )
     p.add_argument("--feuille", help="nom de la feuille (defaut : feuille active)")
-    p.add_argument("--nom-ligne2", default="ligne2",
-                   help="nom du champ pour la seconde valeur de chaque case")
+    p.add_argument(
+        "--nom-ligne2",
+        default="ligne2",
+        help="nom du champ pour la seconde valeur de chaque case",
+    )
     a = p.parse_args()
 
     resultat, alertes = extraire(a.excel, a.feuille, a.nom_ligne2)
     sortie = Path(a.sortie) if a.sortie else Path(a.excel).with_suffix(".json")
-    sortie.write_text(json.dumps(resultat, ensure_ascii=False, indent=2), encoding="utf-8")
+    sortie.write_text(
+        json.dumps(resultat, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
     cases = resultat["cases"]
-    print(f"{len(cases)} cases, {len({c['h'] for c in cases})} hauteurs, "
-          f"{len({c['l'] for c in cases})} largeurs, "
-          f"{len(resultat['plus_values'])} lignes de plus-values -> {sortie}")
+    print(
+        f"{len(cases)} cases, {len({c['h'] for c in cases})} hauteurs, "
+        f"{len({c['l'] for c in cases})} largeurs, "
+        f"{len(resultat['plus_values'])} lignes de plus-values -> {sortie}"
+    )
     for msg in alertes:
         print("ALERTE :", msg)
 
