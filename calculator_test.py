@@ -28,15 +28,18 @@ TESTS = [
     ("Plus petite case 380 x 550 : 355.14 + forfait 140",
      {"L": 380, "H": 550}, {"total": 495.14}),
     ("Sans contrainte 1000 x 1000 (L pas > 1000, pas d'OB force)",
-     {"L": 1000, "H": 1000}, {"total": 504.74, "ouverture": "OF", "message": False}),
+     {"L": 1000, "H": 1000},
+     {"total": 504.74, "ouverture": "OF", "message": False}),
     ("OB1 choisi hors zone : 426.81 + plus-value OB 94",
-     {"L": 600, "H": 1000, "ouverture": "OB1"}, {"total": 520.81, "ouverture": "OB1", "message": False}),
+     {"L": 600, "H": 1000, "ouverture": "OB1"},
+     {"total": 520.81, "ouverture": "OB1", "message": False}),
 
     # --- Plus-value traverse
     ("Traverse 1000 x 1200 : 542.65 + 105.43",
      {"L": 1000, "H": 1200, "traverse": ["TRAVERSE"]}, {"total": 648.08}),
     ("Traverse + OB force 1200 x 1000 : 804.98 + 112.31",
-     {"L": 1200, "H": 1000, "traverse": ["TRAVERSE"]}, {"total": 917.29, "ouverture": "OB1"}),
+     {"L": 1200, "H": 1000, "traverse": ["TRAVERSE"]},
+     {"total": 917.29, "ouverture": "OB1"}),
 
     # --- Forfait petites dimensions (+140)
     ("Petite largeur 350 x 1000 : 408.16 + 140",
@@ -56,13 +59,17 @@ TESTS = [
 
     # --- Contraintes qui forcent l'oscillo-battant
     ("R06 : 900 x 600 -> OB1 force",
-     {"L": 900, "H": 600}, {"total": 582.40, "ouverture": "OB1", "message": True}),
+     {"L": 900, "H": 600},
+     {"total": 582.40, "ouverture": "OB1", "message": True}),
     ("R06 limite : 800 x 600 -> pas force",
-     {"L": 800, "H": 600}, {"total": 414.09, "ouverture": "OF", "message": False}),
+     {"L": 800, "H": 600},
+     {"total": 414.09, "ouverture": "OF", "message": False}),
     ("R07 : 1000 x 700 -> OB1 force",
-     {"L": 1000, "H": 700}, {"total": 615.87, "ouverture": "OB1", "message": True}),
+     {"L": 1000, "H": 700},
+     {"total": 615.87, "ouverture": "OB1", "message": True}),
     ("R08 : 1400 x 1450 -> OB1 force",
-     {"L": 1400, "H": 1450}, {"total": 1086.14, "ouverture": "OB1", "message": True}),
+     {"L": 1400, "H": 1450},
+     {"total": 1086.14, "ouverture": "OB1", "message": True}),
 
     # --- Contraintes bloquantes
     ("R01 : largeur 300 < 305",
@@ -78,17 +85,21 @@ TESTS = [
     ("Hauteur 2400 > max 2350",
      {"L": 1000, "H": 2400}, {"total": 0, "erreur": "hors grille"}),
     ("Case vide de la grille 1100 x 1550",
-     {"L": 1100, "H": 1550}, {"total": 0, "erreur": "largeur maximale est de 1 000"}),
+     {"L": 1100, "H": 1550},
+     {"total": 0, "erreur": "largeur maximale est de 1 000"}),
     ("Case vide de la grille 1000 x 500",
-     {"L": 1000, "H": 500}, {"total": 0, "erreur": "largeur maximale est de 700"}),
+     {"L": 1000, "H": 500},
+     {"total": 0, "erreur": "largeur maximale est de 700"}),
 
     # --- Saisies invalides
     ("Hauteur manquante",
      {"L": 1000}, {"total": 0, "erreur": "obligatoire"}),
     ("Ouverture inconnue",
-     {"L": 1000, "H": 1200, "ouverture": "XX"}, {"total": 0, "erreur": "inconnue"}),
+     {"L": 1000, "H": 1200, "ouverture": "XX"},
+     {"total": 0, "erreur": "inconnue"}),
     ("Variable inconnue",
-     {"L": 1000, "H": 1200, "couleur": "rouge"}, {"total": 0, "erreur": "Variable inconnue"}),
+     {"L": 1000, "H": 1200, "couleur": "rouge"},
+     {"total": 0, "erreur": "Variable inconnue"}),
 ]
 
 
@@ -109,18 +120,25 @@ def check(result, expected):
     """Renvoie la liste des problemes (vide si le test passe)."""
     problems = []
     if result["total"] != expected["total"]:
-        problems.append(f"total attendu {expected['total']}, obtenu {result['total']}")
+        problems.append(f"total attendu {expected['total']}, "
+                        f"obtenu {result['total']}")
     if result["erreurs"] and result["lignes"]:
-        problems.append(f"des montants sortent malgre le blocage : {result['lignes']}")
+        problems.append("des montants sortent malgre le blocage : "
+                        f"{result['lignes']}")
     if "erreur" in expected:
         if not any(expected["erreur"] in e for e in result["erreurs"]):
-            problems.append(f"erreur contenant « {expected['erreur']} » attendue, obtenu {result['erreurs']}")
+            problems.append(f"erreur contenant « {expected['erreur']} » "
+                            f"attendue, obtenu {result['erreurs']}")
     elif result["erreurs"]:
         problems.append(f"erreur inattendue : {result['erreurs']}")
-    if "ouverture" in expected and result["variables"]["ouverture"] != expected["ouverture"]:
-        problems.append(f"ouverture attendue {expected['ouverture']}, obtenu {result['variables']['ouverture']}")
-    if "message" in expected and bool(result["messages"]) != expected["message"]:
-        problems.append(f"message de contrainte attendu : {expected['message']}, obtenu {result['messages']}")
+    ouverture = result["variables"]["ouverture"]
+    if "ouverture" in expected and ouverture != expected["ouverture"]:
+        problems.append(f"ouverture attendue {expected['ouverture']}, "
+                        f"obtenu {ouverture}")
+    a_message = bool(result["messages"])
+    if "message" in expected and a_message != expected["message"]:
+        problems.append("message de contrainte attendu : "
+                        f"{expected['message']}, obtenu {result['messages']}")
     return problems
 
 
@@ -135,7 +153,9 @@ def main():
         print(f"[{status}] {i:2}. {description}")
         print(f"         saisie   : {saisie}")
         if result["total"] is not None:
-            print(f"         prix     : {result['total']:.2f} €  (ouverture {result['variables']['ouverture']})")
+            ouverture = result["variables"]["ouverture"]
+            print(f"         prix     : {result['total']:.2f} €  "
+                  f"(ouverture {ouverture})")
         for message in result["messages"]:
             print(f"         info     : {message}")
         for erreur in result["erreurs"]:
