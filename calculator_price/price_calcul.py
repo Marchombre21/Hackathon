@@ -2,13 +2,13 @@
 (variables, tables, lignes de prix, contraintes).
 
 Utilisation en ligne de commande :
-    python calcul_prix.py base.json L=950 H=1200
-    python calcul_prix.py base.json L=950 H=1200 \
-        ouverture=OB1 traverse=TRAVERSE
+    python3 calculator_price/price_calcul.py alternatives/OF1.json L=950 H=1200
+    python3 calculator_price/price_calcul.py alternatives/OF1.json \
+        L=950 H=1200 ouverture=OB1 traverse=TRAVERSE
 
 Utilisation depuis un autre script :
-    from calcul_prix import load_base, compute_price
-    base = load_base("base.json")
+    from price_calcul import load_base, compute_price
+    base = load_base("alternatives/OF1.json")
     resultat = compute_price(base, {"L": 950, "H": 1200})
     print(resultat["total"])
 """

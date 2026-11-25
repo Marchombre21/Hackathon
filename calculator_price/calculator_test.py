@@ -1,6 +1,6 @@
 """Tests du calcul de prix.
 
-    python3 test_calcul.py
+    python3 calculator_price/calculator_test.py
 
 Les prix attendus sont lus a la main dans la grille de alternatives/OF1.json
 (lecture "cote superieure" : 950 -> colonne 1000).
@@ -10,7 +10,9 @@ from pathlib import Path
 
 from price_calcul import load_base, compute_price
 
-BASE = load_base(Path(__file__).parent / "alternatives" / "OF1.json")
+BASE = load_base(
+    Path(__file__).resolve().parents[1] / "alternatives" / "OF1.json"
+)
 
 # (description, saisie, attendu)
 # attendu : "total"     -> prix total attendu (0 si bloque)
