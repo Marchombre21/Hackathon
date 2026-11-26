@@ -1,0 +1,455 @@
+{
+  "fournisseur": {
+    "nom": "Résidence PVC"
+  },
+  "categories": [
+    {
+      "id": "fenetres",
+      "libelle": "Fenêtres et portes-fenêtres",
+      "ordre": 1
+    }
+  ],
+  "produits": [
+    {
+      "id": "OF1",
+      "libelle": "Fenêtre / porte-fenêtre ouvrant à la française 1 vantail – Équilibre Plus 80",
+      "attributs": {
+        "gamme": "Équilibre Plus 80",
+        "materiau": "PVC",
+        "codes": [
+          "OF1 D/G",
+          "PF1 D/G"
+        ]
+      },
+      "categorie": "fenetres",
+      "ordre": 1,
+      "extrait": "Tarifs",
+      "variables": [
+        {
+          "id": "largeur",
+          "libelle": "Largeur",
+          "type": "nombre",
+          "unite": "mm"
+        },
+        {
+          "id": "hauteur",
+          "libelle": "Hauteur",
+          "type": "nombre",
+          "unite": "mm"
+        },
+        {
+          "id": "ouverture",
+          "libelle": "Type d'ouverture",
+          "type": "choix",
+          "obligatoire": true,
+          "defaut": "francaise",
+          "options": [
+            {
+              "id": "francaise",
+              "libelle": "À la française"
+            },
+            {
+              "id": "oscillo_battant",
+              "libelle": "Oscillo-battant"
+            }
+          ]
+        },
+        {
+          "id": "options",
+          "libelle": "Options",
+          "type": "choix",
+          "multiple": true,
+          "obligatoire": false,
+          "options": [
+            {
+              "id": "traverse",
+              "libelle": "Traverse"
+            },
+            {
+              "id": "seuil_alu",
+              "libelle": "Seuil aluminium"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "id": "prix_base",
+          "serie": "cases.prix",
+          "axes": {
+            "largeur": "l",
+            "hauteur": "h"
+          }
+        },
+        {
+          "id": "valeur_vitrage",
+          "serie": "cases.ligne2",
+          "axes": {
+            "largeur": "l",
+            "hauteur": "h"
+          }
+        },
+        {
+          "id": "pv_traverse",
+          "serie": "plus_values.traverse",
+          "axes": {
+            "largeur": "l"
+          }
+        },
+        {
+          "id": "pv_seuil_alu",
+          "serie": "plus_values.seuil_alu",
+          "axes": {
+            "largeur": "l"
+          }
+        }
+      ],
+      "conditions": {
+        "zone_ob": {
+          "ou": [
+            {
+              "et": [
+                {
+                  "sup": [
+                    {
+                      "var": "largeur"
+                    },
+                    800
+                  ]
+                },
+                {
+                  "inf_egal": [
+                    {
+                      "var": "hauteur"
+                    },
+                    650
+                  ]
+                }
+              ]
+            },
+            {
+              "et": [
+                {
+                  "sup": [
+                    {
+                      "var": "largeur"
+                    },
+                    900
+                  ]
+                },
+                {
+                  "inf_egal": [
+                    {
+                      "var": "hauteur"
+                    },
+                    750
+                  ]
+                }
+              ]
+            },
+            {
+              "et": [
+                {
+                  "sup": [
+                    {
+                      "var": "largeur"
+                    },
+                    1000
+                  ]
+                },
+                {
+                  "inf_egal": [
+                    {
+                      "var": "hauteur"
+                    },
+                    1450
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "petites_dimensions": {
+          "ou": [
+            {
+              "inf": [
+                {
+                  "var": "largeur"
+                },
+                380
+              ]
+            },
+            {
+              "inf": [
+                {
+                  "var": "hauteur"
+                },
+                550
+              ]
+            }
+          ]
+        }
+      },
+      "lignes_prix": [
+        {
+          "id": "base",
+          "libelle": "Prix de base (grille L × H)",
+          "valeur": {
+            "table": "prix_base"
+          },
+          "source": {
+            "document": "Tarifs.xlsx#fenêtre 1 vtl",
+            "page": 1
+          }
+        },
+        {
+          "id": "forfait_petites_dimensions",
+          "libelle": "Forfait petites dimensions",
+          "si": {
+            "ref": "petites_dimensions"
+          },
+          "valeur": {
+            "const": 140
+          },
+          "source": {
+            "document": "Tarif_Residence_PVC_2021_V3.pdf",
+            "page": 26
+          }
+        },
+        {
+          "id": "pv_oscillo_battant",
+          "libelle": "Plus-value oscillo-battant",
+          "si": {
+            "et": [
+              {
+                "egal": [
+                  {
+                    "var": "ouverture"
+                  },
+                  "oscillo_battant"
+                ]
+              },
+              {
+                "non": {
+                  "ref": "zone_ob"
+                }
+              }
+            ]
+          },
+          "valeur": {
+            "const": 94
+          },
+          "source": {
+            "document": "Tarif_Residence_PVC_2021_V3.pdf",
+            "page": 26
+          }
+        },
+        {
+          "id": "pv_traverse",
+          "libelle": "Plus-value traverse",
+          "si": {
+            "contient": [
+              {
+                "var": "options"
+              },
+              "traverse"
+            ]
+          },
+          "valeur": {
+            "table": "pv_traverse"
+          },
+          "source": {
+            "document": "Tarifs.xlsx#fenêtre 1 vtl",
+            "page": 1
+          }
+        },
+        {
+          "id": "pv_seuil_alu",
+          "libelle": "Plus-value seuil aluminium",
+          "si": {
+            "contient": [
+              {
+                "var": "options"
+              },
+              "seuil_alu"
+            ]
+          },
+          "valeur": {
+            "table": "pv_seuil_alu"
+          },
+          "source": {
+            "document": "Tarifs.xlsx#fenêtre 1 vtl",
+            "page": 1
+          }
+        }
+      ],
+      "contraintes": [
+        {
+          "id": "cote_mini",
+          "si": {
+            "ou": [
+              {
+                "inf": [
+                  {
+                    "var": "largeur"
+                  },
+                  305
+                ]
+              },
+              {
+                "inf": [
+                  {
+                    "var": "hauteur"
+                  },
+                  305
+                ]
+              },
+              {
+                "et": [
+                  {
+                    "inf": [
+                      {
+                        "var": "largeur"
+                      },
+                      370
+                    ]
+                  },
+                  {
+                    "inf": [
+                      {
+                        "var": "hauteur"
+                      },
+                      370
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "alors": [
+            {
+              "bloquer": true
+            }
+          ],
+          "message": "Cote mini : L 305 × H 370 ou L 370 × H 305 (au moins un côté ≥ 370 mm).",
+          "source": {
+            "document": "Tarif_Residence_PVC_2021_V3.pdf",
+            "page": 26
+          }
+        },
+        {
+          "id": "ob_obligatoire_zone_grise",
+          "si": {
+            "ref": "zone_ob"
+          },
+          "alors": [
+            {
+              "imposer": {
+                "var": "ouverture",
+                "valeur": "oscillo_battant"
+              }
+            }
+          ],
+          "message": "Dans cette zone de dimensions, l'ouverture est obligatoirement oscillo-battante (déjà chiffrée).",
+          "source": {
+            "document": "Tarif_Residence_PVC_2021_V3.pdf",
+            "page": 26
+          }
+        }
+      ],
+      "total": {
+        "arrondi": 0
+      },
+      "relecture": {
+        "produit": {
+          "confiance": 0.95,
+          "note": "Titre p.26 : ouvrant à la française 1 vantail, tarif base Équilibre Plus 80."
+        },
+        "total": {
+          "confiance": 0.9,
+          "note": "Prix arrondis à l'euro (p.2 : « les prix ont été arrondis »)."
+        },
+        "variables.largeur": {
+          "confiance": 0.95,
+          "note": "Axe L de la grille, en mm."
+        },
+        "variables.hauteur": {
+          "confiance": 0.95,
+          "note": "Axe H de la grille, en mm."
+        },
+        "variables.ouverture": {
+          "confiance": 0.85,
+          "note": "Français / oscillo-battant d'après la plus-value OB1 p.26."
+        },
+        "variables.options": {
+          "confiance": 0.9,
+          "note": "Lignes « + value traverse » et « + value seuil alu » de la grille."
+        },
+        "tables.prix_base": {
+          "confiance": 0.95,
+          "note": "Première ligne de chaque hauteur."
+        },
+        "tables.valeur_vitrage": {
+          "confiance": 0.8,
+          "note": "Ligne 2 = valeur du vitrage (p.2), sert aux plus/moins-values vitrage (p.60) ; non utilisée dans le prix ici."
+        },
+        "tables.pv_traverse": {
+          "confiance": 0.95,
+          "note": "Ligne + VALUE TRAVERSE."
+        },
+        "tables.pv_seuil_alu": {
+          "confiance": 0.95,
+          "note": "Ligne + VALUE SEUIL ALU, absente au-delà de L 1000."
+        },
+        "lignes_prix.base": {
+          "confiance": 0.95,
+          "note": "Lecture à la cote supérieure (p.2)."
+        },
+        "lignes_prix.forfait_petites_dimensions": {
+          "confiance": 0.7,
+          "note": "p.26 : forfait 140 € pour L 305–380 ou H 305–550, à ajouter aux premières largeurs/hauteurs."
+        },
+        "lignes_prix.pv_oscillo_battant": {
+          "confiance": 0.7,
+          "note": "p.26 : « ajouter plus-value OB1 : 94 € » ; p.2 cite 139 € pour un autre exemple. Non appliquée dans la zone grise, déjà chiffrée en OB."
+        },
+        "lignes_prix.pv_traverse": {
+          "confiance": 0.9,
+          "note": "Plus-value par largeur."
+        },
+        "lignes_prix.pv_seuil_alu": {
+          "confiance": 0.9,
+          "note": "Plus-value par largeur."
+        },
+        "conditions.zone_ob": {
+          "confiance": 0.4,
+          "note": "Zone grise de la p.26 : reconstruite à partir des sauts de prix (414→582 à L 900, 435→616 à L 1000, 449→467→691 vers L 1100). Le trait gris n'est pas lisible dans le texte : à vérifier sur la page.",
+          "source": {
+            "document": "Tarif_Residence_PVC_2021_V3.pdf",
+            "page": 26
+          }
+        },
+        "conditions.petites_dimensions": {
+          "confiance": 0.75,
+          "note": "Sous la première largeur (380) ou hauteur (550) de la grille.",
+          "source": {
+            "document": "Tarif_Residence_PVC_2021_V3.pdf",
+            "page": 26
+          }
+        },
+        "contraintes.cote_mini": {
+          "confiance": 0.9,
+          "note": "p.26 : « côte mini L 305 x H 370 ou L 370 x H 305 »."
+        },
+        "contraintes.ob_obligatoire_zone_grise": {
+          "confiance": 0.5,
+          "note": "p.26 : « à l'intérieur du trait gris obligatoirement en OB et déjà chiffré »."
+        }
+      },
+      "ambiguites": [
+        "LIMITE HAUTEUR OSCILLO BATTANT (p.26) : la valeur limite n'apparaît pas dans le texte.",
+        "Vitrage : la moins-value « vitrage non fourni » (p.2, −6 %) et les coefficients de la p.60 ne sont pas modélisés."
+      ]
+    }
+  ]
+}

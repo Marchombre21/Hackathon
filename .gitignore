@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 .~lock.*#
 Thumbs.db
+*.pdf
+.ruff_cache
+donnees_demo/
