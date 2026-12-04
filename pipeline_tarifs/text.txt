@@ -1,24 +1,22 @@
-      Notion       │                                                        Version vulgarisée                                                         │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Série / rejeu     │ « L'IA ne recopie jamais un prix. Elle dit seulement où se trouve la grille, et le programme la recopie puis vérifie chaque case. │
-│                   │  »                                                                                                                                │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ const vérifié     │ « Quand l'IA lit "forfait 140 €" dans le PDF, le programme vérifie que 140 figure bien à la page qu'elle cite. Sinon, il lève une │
-│                   │  alerte. »                                                                                                                        │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Confiance /       │ « L'IA dit elle-même ce dont elle doute. L'humain valide le reste d'un coup et ne relit en détail que les points douteux. »       │
-│ relecture         │                                                                                                                                   │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Empreinte sha256  │ « Chaque fiche publiée reçoit une empreinte, comme une empreinte digitale. Si on change une seule virgule, l'empreinte change,    │
-│                   │ donc on ne peut pas modifier une fiche en douce. »                                                                                │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Forme canonique   │ « Pour que l'empreinte soit fiable, on écrit toujours la fiche de la même façon, comme une écriture normalisée. »                 │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Snapshot          │ « Chaque publication est une photo numérotée du catalogue (1, 2, 3…). Une photo ne se retouche pas : pour corriger, on en prend   │
-│                   │ une nouvelle. »                                                                                                                   │
-├───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Nouvelle version  │ « Les fiches qui n'ont pas changé gardent leur validation et leur empreinte. On ne revalide que ce qui a bougé. »
+Vocabulaire du référencement tarifaire
 
+Série et rejeu
+Le plan désigne la série de la grille Excel à utiliser. Le programme copie
+les valeurs puis compare chaque case de la fiche à sa source.
 
-Actuellement, script qui récupère de l'Excel mais à l'avenir, outil mcp qui analyserait type fichier
-et extraira le données du tableau passé pour les retourner au LLM.
+Montant cité
+Pour un montant cité dans un document dont la page contient du texte,
+le programme recherche le nombre à la page indiquée et signale son absence.
+
+Relecture
+Le relecteur peut valider ensemble les éléments de confiance élevée sans
+alerte. Il examine les autres individuellement, puis valide le catalogue.
+
+Empreinte et snapshot
+La fiche est sérialisée sous une forme canonique. Son empreinte SHA-256
+identifie le contenu exact. Chaque publication crée un catalogue numéroté
+qui référence les fiches par leur empreinte.
+
+Nouvelle version
+Les éléments identiques à ceux déjà validés peuvent reprendre leur validation.
+Une fiche publiée dont le contenu est identique est réutilisée.

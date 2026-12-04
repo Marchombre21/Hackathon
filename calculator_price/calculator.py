@@ -1,5 +1,5 @@
 """Calcul du prix d'un produit pour un client,
-a partir de alternatives/OF1.json.
+a partir de exemples/produits/OF1.json.
 
 Mode interactif (pose les questions) :
     python3 calculator_price/calculator.py
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from price_calcul import load_base, compute_price, parse_arguments
 
-BASE = Path(__file__).resolve().parents[1] / "alternatives" / "OF1.json"
+BASE = Path(__file__).resolve().parents[1] / "exemples" / "produits" / "OF1.json"
 
 
 def euros(x):

@@ -11,7 +11,7 @@ from configuration_solver.solver import solve
 from opening_text import OPENING_LABELS, tilt_and_turn_change
 
 PRODUCT_PATH = (
-    Path(__file__).resolve().parents[1] / "alternatives" / "OF1.json"
+    Path(__file__).resolve().parents[1] / "exemples" / "produits" / "OF1.json"
 )
 DEMO_MODE = "Scénario de démonstration"
 CUSTOM_MODE = "Configuration personnalisée"

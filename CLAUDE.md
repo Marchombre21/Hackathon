@@ -4,13 +4,9 @@
 
 Hackathon pour ELCIA (Brignais) : rendre les produits industriels (menuiseries, stores, fermetures) compatibles avec des configurateurs web, avec les mêmes mécanismes d'un fabricant à l'autre et les règles métier propres à chacun. Entrées chez un fabricant : Excel (grilles, plus-values), PDF/catalogues, exports ERP/PIM, savoir non documenté.
 
-Équipe de 4, dossiers mélangés dans ce dépôt :
-- `pipeline_tarifs/` : **ma partie** (Bruno). Documents fabricant → LLM → relecture humaine → JSON publiés (catalogue + un fichier par produit).
-- `script_extraction_values/` : script d'extraction Excel d'origine + `Tarifs.xlsx` / `Tarifs.json` (démo). Copie identique dans `pipeline_tarifs/script_extractor_values.py`.
-- `calculator_price/` (calcul du prix), `solver/`, `ui/` : autres membres. **Le calcul du prix n'est pas dans `pipeline_tarifs`.**
-- `donnees/` : ancienne sortie d'une version précédente du pipeline (format obsolète), peut être supprimée.
+Les six parcours et leurs commandes sont décrits dans le README racine. Conserver les modules et les deux environnements uv indépendants. Les deux extracteurs Excel sont conservés. Les schémas sont dans `pipeline_tarifs/schemas/`.
 
-Démo : un seul produit, fenêtre 1 vantail (OF1, page 26 du PDF `Tarif_Residence_PVC_2021_V3.pdf`), à partir de `script_extraction_values/Tarifs.json`. Présentation : 27/11/2026 au matin.
+Les six sources métier de démonstration sont sous `exemples/`. La diffusion doit être validée avant remise. Préserver les données de travail locales sous `solver/reference/` et `solver/data/`. Les sorties de démo sont sous `sorties/`. Le pipeline publie sa propre fiche. Le calculateur et le solveur lisent `exemples/produits/OF1.json`.
 
 ## Principe directeur
 
@@ -22,15 +18,15 @@ Démo : un seul produit, fenêtre 1 vantail (OF1, page 26 du PDF `Tarif_Residenc
 
 ## Schémas
 
-- `pipeline_tarifs/schemas/produit.schema.json`, `catalogue.schema.json` : les bons (aux dernières nouvelles). Partagés avec l'équipe : **ne pas modifier sans demander**.
+- `pipeline_tarifs/schemas/produit.schema.json`, `catalogue.schema.json` : schémas de référence du pipeline. Partagés avec l’équipe : **ne pas modifier sans demander**.
 - Le format du **plan** (réponse du LLM) est généré par `plan.schema_plan()` à partir de `produit.schema.json` (tables remplacées par `{id, serie, axes, hors_limites?}`, plus `relecture` et `ambiguites`).
-- Champ `tests` du schéma produit : non utilisé (roadmap).
+- Champ `tests` du schéma produit : non exécuté par le pipeline ; le calculateur exploite les tests de la fiche historique.
 
 ## Architecture (`pipeline_tarifs/`)
 
 ```
 Excel ─script_extractor_values.py─► extrait ─┐
-PDF / notes ─pypdf─► texte par page ─────────┼─► prompt.md ─► claude.ai (démo) / API (agent.py)
+PDF / notes ─pypdf─► texte par page ─────────┼─► prompt.md ─► claude.ai (facultatif) / API (agent.py)
                                              │                    │ plan JSON
                                              └──── plan.executer ◄┘  (tout ou rien ; erreurs -> retour_plan.txt)
                                                      │ tables recopiées des séries, rejeu, sources vérifiées
@@ -48,7 +44,7 @@ PDF / notes ─pypdf─► texte par page ─────────┼─► p
 | `workflow.py` | Espace versionné, import du plan, catalogue brouillon, relecture du catalogue, publication, `verifier_snapshot`, `nouvelle_version`, report des validations, `diff`. |
 | `agent.py` | Mode API (tool use forcé sur le schéma du plan, 3 essais avec retour des erreurs). Testé avec un faux client seulement. |
 | `cli.py` | Commandes. |
-| `exemples/plan_FEN_1_V.json` | Plan d'essai écrit à la main (simule la réponse de claude.ai) pour OF1. |
+| `exemples/tarifs/plan_FEN_1_V.json` | Plan d'essai écrit à la main (simule la réponse de claude.ai) pour OF1. |
 
 ## Commandes (depuis la racine du dépôt)
 
@@ -59,7 +55,7 @@ uv run python -m pipeline_tarifs agent F V --par NOM          # mode API (ANTHRO
 uv run python -m pipeline_tarifs relire F V --par NOM [--seuil 0.9] [--produit ID]
 uv run python -m pipeline_tarifs publier F V --par NOM
 uv run python -m pipeline_tarifs verifier-snapshot F N
-uv run python -m pipeline_tarifs valider | statut F V
+uv run python -m pipeline_tarifs statut F V
 uv run python -m pipeline_tarifs retirer-produit F V --produit ID --par NOM   # brouillon seulement ; un ré-import avec un autre id AJOUTE un produit
 uv run python -m pipeline_tarifs nouvelle-version F V_ancienne V_nouvelle
 uv run python -m pipeline_tarifs diff F V_a V_b --produit ID
@@ -89,18 +85,18 @@ Statuts de version : `brouillon` → `publie` (figé). Statut d'élément : `a_r
 - `ligne2` de la grille = **valeur du vitrage** (p.2), sert aux plus/moins-values vitrage (p.60). Pas une plus-value.
 - Zone grise p.26 (« obligatoirement en OB et déjà chiffré ») : explique les sauts de prix (L 900 H 650 = 582 > H 750 = 435). Non lisible dans le texte : le LLM la reconstruit depuis les valeurs, confiance basse.
 
-## Roadmap (à présenter)
+## Perspectives d’évolution
 
-- Outil d'extraction exposé en serveur MCP, appelé par le LLM sur chaque feuille ; mode API avec clé.
+- Outil d'extraction exposé en serveur MCP, appelé par le LLM sur chaque feuille.
 - Interface de relecture à deux volets (élément douteux / page du PDF).
 - Questionnaire guidé pour le savoir d'experts non documenté.
 - Champ `tests` (cas de prix attendus) en lien avec le calculateur ; fichier d'écarts entre snapshots (`precedent`).
 - `mapping` des autres mises en page Excel (le script ne lit que « L × H + plus-values ») ; OCR des pages scannées (p.15-16 sans texte).
-- Tests automatisés (pytest) : aucun pour l'instant, vérifié à la main de bout en bout.
+- Automatiser la recette de bout en bout du pipeline.
 
 ## Règles de travail pour Claude Code
 
 - Demander avant de toucher aux schémas, à `forme_canonique` ou à l'immuabilité des publications.
 - Ne jamais mettre de valeurs de grille dans un plan : toujours une série.
-- Après modification, rejouer : `preparer` → `importer-plan` (exemples/plan_FEN_1_V.json) → `relire` → `publier` → `verifier-snapshot`, puis `nouvelle-version` + `importer-plan` + `publier` pour vérifier la réutilisation des empreintes. Utiliser une `--racine` jetable.
-- Dépendances via `uv` ; Python ≥ 3.12.
+- Après modification, rejouer : `preparer` → `importer-plan` (exemples/tarifs/plan_FEN_1_V.json) → `relire` → `publier` → `verifier-snapshot`, puis `nouvelle-version` + `importer-plan` + `publier` pour vérifier la réutilisation des empreintes. Utiliser une `--racine` jetable.
+- La recette utilise Python 3.13 pour les deux projets uv. Les minima déclarés sont 3.12 à la racine et 3.9 pour le solveur.

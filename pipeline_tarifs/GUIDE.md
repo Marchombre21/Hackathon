@@ -1,33 +1,29 @@
 # Guide du pipeline — étape par étape
 
-Documents fabricant (Excel, PDF, notes) → LLM → relecture humaine → `catalogue.json` + une fiche JSON par produit.
+Le parcours standard applique un plan enregistré aux documents du fabricant, puis publie un catalogue et une fiche JSON par produit après relecture. Ce guide détaille les sous-commandes et la variante qui utilise un modèle de langage.
 
 Le LLM **décide** : structure, ids, libellés, catégories, et surtout la transcription des règles écrites en toutes lettres.
 Le programme **recopie et vérifie** : les nombres des grilles, les sources, les fichiers, les empreintes, les numéros de snapshot.
 
-Toutes les commandes se lancent **depuis la racine du dépôt** (`Elcia/`).
+Toutes les commandes se lancent **depuis la racine du dépôt**.
 
 ---
 
 ## 0. Dossier de données
 
 ```bash
-export PIPELINE_RACINE=donnees_demo
+export PIPELINE_RACINE=sorties/pipeline
 ```
 
 - Indique **où le pipeline écrit ses données** (versions, snapshots, fiches publiées). Par défaut : `donnees/`. Le code (`pipeline_tarifs/`) n'est jamais dedans.
-- L'`export` ne vaut que pour le terminal courant. Dans un nouveau terminal, il faut le refaire, ou ajouter `--racine donnees_demo` juste après `pipeline_tarifs` dans chaque commande.
+- L'`export` ne vaut que pour le terminal courant. Dans un nouveau terminal, il faut le refaire, ou ajouter `--racine sorties/pipeline` juste après `pipeline_tarifs` dans chaque commande.
 
-Pour repartir de zéro (supprime uniquement ce dossier de données) :
-```bash
-chmod -R u+w donnees_demo 2>/dev/null; rm -rf donnees_demo
-```
-Le `chmod` est nécessaire parce qu'une version publiée est mise en lecture seule, ce qui bloque `rm`.
+Pour effacer les résultats de démonstration et la relecture, utiliser `make clean-demo`.
 
 ```
 Elcia/
   pipeline_tarifs/     le code
-  donnees_demo/        créé par le pipeline
+  sorties/pipeline/        créé par le pipeline
     RESIDENCE_PVC/
       v1/              espace de travail (brouillon, puis figé à la publication)
       produits/        fiches publiées : produits/<id>/<sha256>.json
@@ -39,9 +35,9 @@ Elcia/
 ## 1. `preparer` : rassembler les sources et écrire le prompt
 
 ```bash
-uv run python -m pipeline_tarifs preparer RESIDENCE_PVC v1 \
-    --extrait script_extraction_values/Tarifs.json \
-    --pdf Tarif_Residence_PVC_2021_V3.pdf --pages 2,3,26,27,60,62 --nom-fournisseur "Résidence PVC" \
+uv run --locked python -m pipeline_tarifs preparer RESIDENCE_PVC v1 \
+    --extrait exemples/tarifs/Tarifs.json \
+    --pdf exemples/tarifs/Tarif_Residence_PVC_2021_V3.pdf --pages 2,26,60 --nom-fournisseur "Résidence PVC" \
     --consignes "Ne référencer que la fenêtre 1 vantail de la feuille Excel (grille p.26)…"
 ```
 
@@ -52,12 +48,12 @@ Le `\` en fin de ligne veut dire que la commande continue à la ligne suivante.
 | `uv run` | Lance la commande dans l'environnement Python du projet (dépendances installées). |
 | `python -m pipeline_tarifs` | Exécute le dossier `pipeline_tarifs/` comme programme (`__main__.py` → `cli.py`). |
 | `preparer` | La sous-commande : étape 1. |
-| `RESIDENCE_PVC` | Id du fournisseur → dossier `donnees_demo/RESIDENCE_PVC/` et `fournisseur.id` du catalogue. Lettres, chiffres, `_`. |
-| `v1` | Nom de l'**espace de travail** → `donnees_demo/RESIDENCE_PVC/v1/`. Ce n'est pas le numéro de snapshot (attribué à la publication). |
+| `RESIDENCE_PVC` | Id du fournisseur → dossier `sorties/pipeline/RESIDENCE_PVC/` et `fournisseur.id` du catalogue. Lettres, chiffres, `_`. |
+| `v1` | Nom de l'**espace de travail** → `sorties/pipeline/RESIDENCE_PVC/v1/`. Ce n'est pas le numéro de snapshot (attribué à la publication). |
 | `--extrait Tarifs.json` | Sortie déjà produite par le script d'extraction Excel. Copiée dans `v1/sources/` (preuve) et `v1/extraits/Tarifs.json`. Le nom `Tarifs` vient du champ `source` du JSON (`Tarifs.xlsx`) : c'est ce que le LLM met dans `"extrait": "Tarifs"`. |
 | `--excel X.xlsx` | Variante : lance le script lui-même (avec `--feuille`, `--nom-ligne2`). Il faut l'une des deux options. |
 | `--pdf …` | Tarif papier. Copié dans `sources/`, texte lu page par page dans `v1/textes/` (environ 40 s pour 76 pages). Ce texte sert à vérifier les sources et à afficher une page pendant la relecture. Répétable. |
-| `--pages 2,3,26,27,60,62` | Seules ces pages vont dans le prompt. `preparer` écrit aussi `v1/a_joindre_<pdf>_p….pdf`, qui ne contient que ces pages, et précise dans le prompt de citer les **numéros d'origine** (dans l'extrait, la page 26 devient la page 3). Le texte des 76 pages reste stocké : une page citée hors de cette liste est quand même vérifiée. |
+| `--pages 2,26,60` | Seules ces pages vont dans le prompt. `preparer` écrit aussi `v1/a_joindre_<pdf>_p….pdf`, qui ne contient que ces pages, et précise dans le prompt de citer les **numéros d'origine** (dans l'extrait, la page 26 devient la page 2). Le texte des 76 pages reste stocké : une page citée hors de cette liste est quand même vérifiée. |
 | `--nom-fournisseur "…"` | Nom lisible → `fournisseur.nom` du catalogue. Par défaut : l'id. |
 | `--consignes "…"` | Texte libre ajouté au prompt (ex. limiter le périmètre à un produit). |
 | `--notes fichier.txt` | (facultatif) Notes d'expert, traitées comme un document d'une page, citables comme source. |
@@ -69,12 +65,16 @@ Relancer `preparer` sur la même version ne duplique rien : les sources sont rec
 
 ---
 
-## 2. claude.ai
+## 2. Choix du plan
+
+La démo Make utilise `exemples/tarifs/plan_FEN_1_V.json`. Les étapes ci-dessous décrivent la variante manuelle sur un document autorisé. Le mode API utilise la sous-commande `agent` après préparation, avec `ANTHROPIC_API_KEY` et éventuellement `MODELE_AGENT`.
+
+### Variante claude.ai
 
 1. Nouvelle conversation.
 2. Joindre `v1/a_joindre_….pdf`.
 3. Coller le contenu de `v1/prompt.md`.
-4. Enregistrer la réponse, par exemple dans `donnees_demo/RESIDENCE_PVC/v1/reponse.json`. L'emplacement est libre, mais pas dans `pipeline_tarifs/`.
+4. Enregistrer la réponse, par exemple dans `sorties/pipeline/RESIDENCE_PVC/v1/reponse.json`. L'emplacement est libre, mais pas dans `pipeline_tarifs/`.
    - `.json` ou `.md`, peu importe : le programme accepte du JSON brut ou une réponse contenant un bloc ` ```json … ``` `.
    - Si la réponse contient du texte autour **sans** bloc ` ```json `, ne copier que le JSON (bouton « copier » du bloc de code).
 
@@ -85,8 +85,8 @@ La réponse est un **plan** : variables, tables (désignées par série, jamais 
 ## 3. `importer-plan` : exécuter le plan (tout ou rien)
 
 ```bash
-uv run python -m pipeline_tarifs importer-plan RESIDENCE_PVC v1 \
-    --fichier donnees_demo/RESIDENCE_PVC/v1/reponse.json --par claude_ai
+uv run --locked python -m pipeline_tarifs importer-plan RESIDENCE_PVC v1 \
+    --fichier exemples/tarifs/plan_FEN_1_V.json --par demo
 ```
 
 1. **Lecture et contrôle du plan** : format, ids, aucune valeur dans les tables, catégorie, extrait et séries existants.
@@ -102,13 +102,13 @@ uv run python -m pipeline_tarifs importer-plan RESIDENCE_PVC v1 \
    - `catalogue.json` : brouillon ;
    - copie de la réponse dans `sources/`.
 
-En cas d'erreur, **rien n'est écrit** et le message est enregistré dans `v1/retour_plan.txt`. Il suffit de le recoller dans la même conversation claude.ai, puis de relancer l'import (cela simule la boucle de correction du futur mode API).
+En cas de rejet du plan, le programme conserve le brouillon et écrit le diagnostic dans `v1/retour_plan.txt`. Il suffit de le recoller dans la même conversation claude.ai, puis de relancer l'import.
 
-Message affiché, par exemple : `20 éléments, dont 10 à relire en détail (confiance < 0.9 ou alerte), 6 ambiguïté(s)`.
+Message affiché, par exemple : `19 éléments, dont 7 à relire en détail (confiance < 0.9 ou alerte), 2 ambiguïté(s)`.
 
 > **Piège** : si le LLM change l'id du produit d'un import à l'autre, le nouvel import **ajoute** un produit au lieu de remplacer l'ancien. Retirer l'ancien :
 > ```bash
-> uv run python -m pipeline_tarifs retirer-produit RESIDENCE_PVC v1 --produit ANCIEN_ID --par bruno
+> uv run --locked python -m pipeline_tarifs retirer-produit RESIDENCE_PVC v1 --produit ANCIEN_ID --par relecteur
 > ```
 
 ---
@@ -116,7 +116,7 @@ Message affiché, par exemple : `20 éléments, dont 10 à relire en détail (co
 ## 4. `relire` : relecture humaine dans le terminal
 
 ```bash
-uv run python -m pipeline_tarifs relire RESIDENCE_PVC v1 --par bruno [--seuil 0.9] [--produit ID]
+uv run --locked python -m pipeline_tarifs relire RESIDENCE_PVC v1 --par relecteur
 ```
 
 1. Affiche le résultat de la validation automatique et les **questions ouvertes** du LLM (à poser au fabricant).
@@ -137,14 +137,14 @@ uv run python -m pipeline_tarifs relire RESIDENCE_PVC v1 --par bruno [--seuil 0.
 
 4. À la fin, le **catalogue** (catégories, rangement) est présenté à son tour : `v` / `e` / `p`.
 
-**Exemple d'alerte** : `lp_premio` (−6 %) citait la p.27, mais le −6 est écrit p.2. Vérification : `t` (la p.27 parle de la moins-value Premio, sans chiffre), puis `e` pour remplacer `"page": 27` par `"page": 2`. La règle elle-même est confirmée par l'exemple de la p.2 : 713 − 6 % = 670.
+Pour examiner une règle incertaine du plan fourni, afficher sa page source avec `t` avant de décider de la valider.
 
 ---
 
 ## 5. `publier` : figer et produire les JSON finaux
 
 ```bash
-uv run python -m pipeline_tarifs publier RESIDENCE_PVC v1 --par bruno
+uv run --locked python -m pipeline_tarifs publier RESIDENCE_PVC v1 --par relecteur
 ```
 
 1. **Contrôles** (refus si un seul échoue) : validation automatique, **tous les éléments validés**, catalogue relu et pas modifié depuis, catalogue conforme à `catalogue.schema.json`.
@@ -169,7 +169,7 @@ Fichiers à transmettre à l'équipe : `snapshots/<n>/catalogue.json` + les `pro
 ## 6. `verifier-snapshot` : contrôler une publication
 
 ```bash
-uv run python -m pipeline_tarifs verifier-snapshot RESIDENCE_PVC 1
+uv run --locked python -m pipeline_tarifs verifier-snapshot RESIDENCE_PVC 1
 ```
 
 Lecture seule. Elle vérifie :
@@ -187,10 +187,10 @@ Lecture seule. Elle vérifie :
 ## 7. Corriger après publication
 
 ```bash
-uv run python -m pipeline_tarifs nouvelle-version RESIDENCE_PVC v1 v2   # copie de v1, modifiable
+uv run --locked python -m pipeline_tarifs nouvelle-version RESIDENCE_PVC v1 v2   # copie de v1, modifiable
 # … importer-plan / relire sur v2 …
-uv run python -m pipeline_tarifs publier RESIDENCE_PVC v2 --par bruno   # snapshot 2, "precedent": 1
-uv run python -m pipeline_tarifs diff RESIDENCE_PVC v1 v2 --produit ID  # différences élément par élément
+uv run --locked python -m pipeline_tarifs publier RESIDENCE_PVC v2 --par relecteur   # snapshot 2, "precedent": 1
+uv run --locked python -m pipeline_tarifs diff RESIDENCE_PVC v1 v2 --produit OF1  # différences élément par élément
 ```
 
 Les éléments identiques à ceux validés dans la version de base gardent leur validation, et une fiche inchangée garde la même empreinte : le même fichier est réutilisé.
@@ -207,7 +207,7 @@ Autres commandes : `statut F V` (avancement de la relecture, historique), `valid
 
 **Confiance** : note de 0 à 1 que le LLM donne à chaque élément. Elle décide de ce qui est proposé en bloc (≥ 0,9) et de ce qui est relu un par un. Le programme l'abaisse à 0,3 quand un nombre écrit par le LLM est absent de la page citée.
 
-**Forme canonique** : une façon unique et fixée d'écrire un JSON en octets. Le même contenu peut s'écrire de mille façons (ordre des clés, espaces, retours à la ligne, `é` ou `é`) : toutes ces écritures donneraient des sha256 différents pour une fiche identique. La forme canonique fixe une seule écriture : clés triées par ordre alphabétique, aucun espace, UTF-8, accents écrits tels quels. Ainsi, même contenu donne mêmes octets, donc même empreinte. C'est ce qui permet de réutiliser une fiche inchangée entre snapshots, et à n'importe qui de recalculer l'empreinte pour vérifier une fiche. Le schéma impose « clés triées, sérialisation normalisée » sans préciser le reste : c'est une interprétation à confirmer avec ELCIA (`workflow.forme_canonique`).
+**Forme canonique** — Le pipeline sérialise chaque fiche en JSON compact, avec les clés triées et les caractères accentués en UTF-8. Il calcule ensuite son empreinte SHA-256. Deux fiches identiques ainsi sérialisées partagent le même fichier publié.
 
 **Version et snapshot** : une **version** (`v1`, `v2`…) est un espace de travail : un brouillon qu'on prépare, importe, relit, puis fige. Un **snapshot** (1, 2, 3…) est une publication : le champ `snapshot` du catalogue, entier croissant imposé par `catalogue.schema.json`. Une version abandonnée ne devient jamais un snapshot. L'identité exacte du contenu est portée par le sha256 de chaque fiche (champ `fichier`), pas par le numéro de snapshot.
 

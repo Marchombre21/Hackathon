@@ -1,46 +1,13 @@
-# pipeline_tarifs — démo
+# Du tarif au catalogue relu
 
-Documents fabricant → LLM (claude.ai) → relecture humaine → `catalogue.json` + une fiche par produit.
+Après `make install`, exécuter depuis la racine du dépôt :
 
-```bash
-# Toutes les commandes se lancent depuis la racine du dépôt (Elcia/).
+1. `make demo-pipeline` lit l’extrait Excel de 166 cases et le tarif Résidence PVC. Il prépare le texte des sources, un prompt et un extrait PDF, puis importe le plan enregistré. Le brouillon contient OF1. Le scénario comporte 19 éléments, dont sept à relire en détail, et deux ambiguïtés signalées. Le contrôle automatique avertit qu’une table de vitrage est inutilisée.
+2. `make review-pipeline` propose une validation groupée des éléments de confiance élevée. Pour les autres, consulter la page source avec **t**, valider avec **v** ou interrompre avec **q**. La commande peut reprendre la relecture. Valider aussi le catalogue.
+3. `make publish-pipeline` publie sur disque et vérifie le snapshot 1. Une relecture incomplète bloque la publication.
 
-# 0a. dossier où le pipeline écrit ses données (défaut : donnees/). Le code n'est jamais dedans.
-export PIPELINE_RACINE=donnees_demo
+Sous `sorties/pipeline/RESIDENCE_PVC/`, le dossier `v1/` contient les sources, le brouillon et les traces de relecture. Le catalogue publié se trouve dans `snapshots/1/catalogue.json` et référence une fiche sous `produits/OF1/<empreinte>.json`. Une version publiée est figée.
 
-# 0b. (facultatif) repartir de zéro : supprime UNIQUEMENT ce dossier de données.
-#     chmod d'abord, car une version publiée est en lecture seule.
-chmod -R u+w donnees_demo 2>/dev/null; rm -rf donnees_demo
+Le PDF de 76 pages est fourni sous réserve d’autorisation. Le plan cite la page 26 pour le produit. Les pages 15 et 16 n’ont pas de texte exploitable lors de l’extraction. Le plan fourni permet de rejouer le scénario sans service externe. Le mode API facultatif transmet le prompt au fournisseur du modèle et requiert une clé et un modèle accessible. Réserver ce mode aux documents dont cet usage est autorisé.
 
-# 1. préparer : extrait Excel + PDF -> donnees_demo/RESIDENCE_PVC/v1/prompt.md
-uv run python -m pipeline_tarifs preparer RESIDENCE_PVC v1 \
-    --extrait script_extraction_values/Tarifs.json \
-    --pdf Tarif_Residence_PVC_2021_V3.pdf --pages 2,26,60 --nom-fournisseur "Résidence PVC" \
-    --consignes "Ne traiter que le produit de la feuille Excel (ouvrant à la française 1 vantail, p.26)."
-
-#    Avec --pages, preparer écrit aussi v1/a_joindre_<pdf>_p2-26-60.pdf (ces 3 pages seulement)
-#    et prévient Claude, dans le prompt, de citer les numéros de page d'origine.
-
-# 2. claude.ai : nouvelle conversation, joindre a_joindre_….pdf, coller prompt.md.
-#    Enregistrer la réponse dans reponse.md, puis :
-uv run python -m pipeline_tarifs importer-plan RESIDENCE_PVC v1 --fichier reponse.md --par claude_ai
-#    Si refus : coller donnees_demo/RESIDENCE_PVC/v1/retour_plan.txt dans la même conversation, recommencer.
-#    (secours : --fichier pipeline_tarifs/exemples/plan_FEN_1_V.json)
-
-# 3. relecture : validation en bloc de ce qui est sûr, puis un par un ce qui est douteux
-#    ([t] affiche le texte de la page source, [e] édite, [s] supprime une règle)
-uv run python -m pipeline_tarifs relire RESIDENCE_PVC v1 --par bruno
-
-# 4. publication : fiches à empreinte sha256 + snapshot du catalogue, version figée
-uv run python -m pipeline_tarifs publier RESIDENCE_PVC v1 --par bruno
-uv run python -m pipeline_tarifs verifier-snapshot RESIDENCE_PVC 1
-```
-
-Points à montrer :
-- le plan ne contient aucune grille : `"serie": "cases.prix"` → le programme recopie 166 cases et les vérifie (rejeu) ;
-- montant inventé ou mal recopié (`94` → `95`) → alerte « absent du texte de la p.26 », confiance 0,3 ;
-- modifier un prix en relecture → refusé par le rejeu ;
-- règle déduite (zone grise OB) : confiance 0,4, lecture en clair, page source à côté ;
-- `nouvelle-version` + même plan → validations reportées, même fichier `produits/OF1/<sha>.json` réutilisé.
-
-Le premier `preparer` prend environ 40 s : il lit le texte des 76 pages du PDF.
+[Guide technique](GUIDE.md) · [Accueil et nettoyage des démos](../README.md)

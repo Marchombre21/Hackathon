@@ -14,7 +14,7 @@ from opening_text import OPENING_LABELS, tilt_and_turn_change
 def main() -> None:
     """Read an OF1 configuration and print the selected report format."""
     product_path = (
-        Path(__file__).resolve().parents[1] / "alternatives" / "OF1.json"
+        Path(__file__).resolve().parents[1] / "exemples" / "produits" / "OF1.json"
     )
     product = json.loads(product_path.read_text(encoding="utf-8"))
     opening = next(
